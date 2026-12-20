@@ -15,7 +15,7 @@ from typing import Any, get_type_hints, get_origin, get_args, Union
 
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
-from mcp.types import Tool, TextContent
+from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 from .tools.crypto import CryptoTools
 from .tools.web import WebTools
@@ -31,9 +31,6 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger("ctf-mcp")
-
-# Initialize MCP server
-app = Server("ctf-mcp")
 
 # Initialize tool modules
 crypto_tools = CryptoTools()
@@ -180,7 +177,7 @@ def register_tools():
             TOOL_SCHEMAS[full_name] = Tool(
                 name=full_name,
                 description=description,
-                inputSchema=input_schema
+                input_schema=input_schema
             )
 
             logger.debug("Registered tool: %s", full_name)
@@ -197,7 +194,7 @@ def _register_orchestrator_tools():
     TOOL_SCHEMAS["auto_solve"] = Tool(
         name="auto_solve",
         description="Automatically solve a CTF challenge. Analyzes the challenge, plans strategies, and executes them.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "name": {
@@ -245,7 +242,7 @@ def _register_orchestrator_tools():
     TOOL_SCHEMAS["classify_challenge"] = Tool(
         name="classify_challenge",
         description="Classify a CTF challenge type without solving it. Returns likely categories and confidence scores.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "description": {
@@ -273,13 +270,11 @@ def _register_orchestrator_tools():
     logger.info("Registered orchestrator tools: auto_solve, classify_challenge")
 
 
-@app.list_tools()
 async def list_tools() -> list[Tool]:
     """List all available CTF tools dynamically"""
     return list(TOOL_SCHEMAS.values())
 
 
-@app.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     """Handle tool calls"""
     try:
@@ -320,6 +315,21 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
         return [TextContent(type="text", text=f"Error: {str(e)}")]
 
 
+async def _on_list_tools(ctx, params) -> ListToolsResult:
+    """SDK v2 tools/list handler (the v1 @app.list_tools() decorator is gone)."""
+    return ListToolsResult(tools=await list_tools())
+
+
+async def _on_call_tool(ctx, params) -> CallToolResult:
+    """SDK v2 tools/call handler (the v1 @app.call_tool() decorator is gone)."""
+    content = await call_tool(params.name, params.arguments or {})
+    return CallToolResult(content=content)
+
+
+# Initialize MCP server with the SDK v2 constructor-registered handlers
+app = Server("ctf-mcp", on_list_tools=_on_list_tools, on_call_tool=_on_call_tool)
+
+
 async def _handle_auto_solve(arguments: dict) -> list[TextContent]:
     """Handle auto_solve tool call"""
     challenge = Challenge(
@@ -354,11 +364,18 @@ async def _handle_classify(arguments: dict) -> list[TextContent]:
     return [TextContent(type="text", text=output)]
 
 
+async def _run_stdio():
+    async with stdio_server() as (read_stream, write_stream):
+        await app.run(
+            read_stream, write_stream, app.create_initialization_options()
+        )
+
+
 def main():
     """Main entry point"""
     logger.info("Starting CTF-MCP Server...")
     register_tools()
-    asyncio.run(stdio_server(app))
+    asyncio.run(_run_stdio())
 
 
 if __name__ == "__main__":
