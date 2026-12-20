@@ -6,21 +6,22 @@ Tracks state, history, and intermediate results for a solve attempt
 import logging
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
-    from .orchestrator import Challenge
     from .classifier import ClassificationResult
-    from .planner import SolvingStrategy
     from .executor import ExecutionResult
+    from .orchestrator import Challenge
+    from .planner import SolvingStrategy
 
 logger = logging.getLogger("ctf-mcp.session")
 
 
 class SessionState(Enum):
     """States of a solve session"""
+
     CREATED = "created"
     CLASSIFYING = "classifying"
     PLANNING = "planning"
@@ -34,6 +35,7 @@ class SessionState(Enum):
 @dataclass
 class SessionEvent:
     """A recorded event in the session"""
+
     timestamp: float
     event_type: str
     message: str
@@ -93,10 +95,7 @@ class SolveSession:
         old_state = self.state
         self.state = new_state
         self.updated_at = time.time()
-        self._add_event(
-            "state_change",
-            f"State: {old_state.value} -> {new_state.value}"
-        )
+        self._add_event("state_change", f"State: {old_state.value} -> {new_state.value}")
         logger.debug("Session %s: %s -> %s", self.session_id, old_state.value, new_state.value)
 
     def set_classification(self, classification: "ClassificationResult"):
@@ -105,7 +104,7 @@ class SolveSession:
         self._add_event(
             "classification",
             f"Classified as: {[t.value for t in classification.types]}",
-            data=classification.to_dict()
+            data=classification.to_dict(),
         )
 
     def set_strategies(self, strategies: list["SolvingStrategy"]):
@@ -114,7 +113,7 @@ class SolveSession:
         self._add_event(
             "strategies_generated",
             f"Generated {len(strategies)} strategies",
-            data={"strategies": [s.name for s in strategies]}
+            data={"strategies": [s.name for s in strategies]},
         )
 
     def add_execution_result(self, result: "ExecutionResult"):
@@ -123,7 +122,7 @@ class SolveSession:
         self._add_event(
             "execution_complete",
             f"Strategy '{result.strategy_name}': {result.status.value}",
-            data=result.to_dict()
+            data=result.to_dict(),
         )
 
         if result.flag:
@@ -147,12 +146,14 @@ class SolveSession:
 
     def _add_event(self, event_type: str, message: str, data: dict[str, Any] = None):
         """Add an event to the log"""
-        self.events.append(SessionEvent(
-            timestamp=time.time(),
-            event_type=event_type,
-            message=message,
-            data=data,
-        ))
+        self.events.append(
+            SessionEvent(
+                timestamp=time.time(),
+                event_type=event_type,
+                message=message,
+                data=data,
+            )
+        )
 
     def get_summary(self) -> dict[str, Any]:
         """Get session summary"""
@@ -162,8 +163,7 @@ class SolveSession:
             "state": self.state.value,
             "duration": self.duration,
             "classification": (
-                [t.value for t in self.classification.types]
-                if self.classification else None
+                [t.value for t in self.classification.types] if self.classification else None
             ),
             "strategies_tried": len(self.execution_results),
             "strategies_available": len(self.strategies),

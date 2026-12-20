@@ -4,18 +4,18 @@ Specialized engine for binary exploitation challenges
 """
 
 import re
-import struct
 import time
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
 
 # Optional pwntools
 try:
-    from pwn import ELF, context, ROP
+    from pwn import ELF, ROP, context  # noqa: F401  (availability probe)
+
     PWNTOOLS_AVAILABLE = True
 except ImportError:
     PWNTOOLS_AVAILABLE = False
@@ -37,45 +37,67 @@ class PwnEngine(SolvingEngine):
 
     # Security feature patterns
     CHECKSEC_PATTERNS = {
-        'canary': [r'canary', r'stack.?protect', r'__stack_chk'],
-        'nx': [r'\bNX\b', r'no.?execute', r'DEP\b'],
-        'pie': [r'\bPIE\b', r'position.?independent'],
-        'relro': [r'RELRO', r'rel\.ro'],
-        'aslr': [r'ASLR'],
+        "canary": [r"canary", r"stack.?protect", r"__stack_chk"],
+        "nx": [r"\bNX\b", r"no.?execute", r"DEP\b"],
+        "pie": [r"\bPIE\b", r"position.?independent"],
+        "relro": [r"RELRO", r"rel\.ro"],
+        "aslr": [r"ASLR"],
     }
 
     # Vulnerability indicators
     VULN_PATTERNS = {
-        'buffer_overflow': [
-            r'gets\s*\(', r'strcpy\s*\(', r'strcat\s*\(',
-            r'sprintf\s*\(', r'scanf\s*\(.+%s',
-            r'\boverflow\b', r'\bbof\b', r'stack',
+        "buffer_overflow": [
+            r"gets\s*\(",
+            r"strcpy\s*\(",
+            r"strcat\s*\(",
+            r"sprintf\s*\(",
+            r"scanf\s*\(.+%s",
+            r"\boverflow\b",
+            r"\bbof\b",
+            r"stack",
         ],
-        'format_string': [
-            r'printf\s*\([^"]*\)', r'fprintf\s*\([^,]*,[^"]*\)',
-            r'%n', r'%\d+\$', r'format.?string',
+        "format_string": [
+            r'printf\s*\([^"]*\)',
+            r'fprintf\s*\([^,]*,[^"]*\)',
+            r"%n",
+            r"%\d+\$",
+            r"format.?string",
         ],
-        'heap': [
-            r'malloc', r'free', r'realloc', r'calloc',
-            r'heap', r'chunk', r'tcache', r'fastbin',
-            r'use.?after.?free', r'double.?free', r'UAF',
+        "heap": [
+            r"malloc",
+            r"free",
+            r"realloc",
+            r"calloc",
+            r"heap",
+            r"chunk",
+            r"tcache",
+            r"fastbin",
+            r"use.?after.?free",
+            r"double.?free",
+            r"UAF",
         ],
-        'integer_overflow': [
-            r'integer', r'int\s+overflow', r'unsigned',
-            r'size_t', r'wraparound',
+        "integer_overflow": [
+            r"integer",
+            r"int\s+overflow",
+            r"unsigned",
+            r"size_t",
+            r"wraparound",
         ],
-        'shellcode': [
-            r'shellcode', r'execve', r'mprotect',
-            r'read.?write.?execute', r'rwx',
+        "shellcode": [
+            r"shellcode",
+            r"execve",
+            r"mprotect",
+            r"read.?write.?execute",
+            r"rwx",
         ],
     }
 
     # Common binary architectures
     ARCH_PATTERNS = {
-        'x86': [r'x86', r'i386', r'32.?bit', r'elf32'],
-        'x64': [r'x86.?64', r'amd64', r'64.?bit', r'elf64'],
-        'arm': [r'\barm\b', r'aarch64', r'arm32', r'arm64'],
-        'mips': [r'mips', r'mipsel'],
+        "x86": [r"x86", r"i386", r"32.?bit", r"elf32"],
+        "x64": [r"x86.?64", r"amd64", r"64.?bit", r"elf64"],
+        "arm": [r"\barm\b", r"aarch64", r"arm32", r"arm64"],
+        "mips": [r"mips", r"mipsel"],
     }
 
     @property
@@ -133,10 +155,14 @@ class PwnEngine(SolvingEngine):
                 analysis["recommendations"].append("Canary present - look for leak or bruteforce")
 
         if "format_string" in analysis["vuln_types"]:
-            analysis["recommendations"].append("Try format string exploit to leak addresses or write")
+            analysis["recommendations"].append(
+                "Try format string exploit to leak addresses or write"
+            )
 
         if "heap" in analysis["vuln_types"]:
-            analysis["recommendations"].append("Analyze heap allocation patterns for UAF/double-free")
+            analysis["recommendations"].append(
+                "Analyze heap allocation patterns for UAF/double-free"
+            )
 
         if not analysis["security_features"].get("nx"):
             analysis["recommendations"].append("NX disabled - shellcode injection possible")
@@ -220,9 +246,20 @@ class PwnEngine(SolvingEngine):
 
         # Keyword matching
         pwn_keywords = [
-            'pwn', 'exploit', 'binary', 'buffer', 'overflow',
-            'rop', 'shellcode', 'elf', 'stack', 'heap',
-            'libc', 'gadget', 'format string', 'bof',
+            "pwn",
+            "exploit",
+            "binary",
+            "buffer",
+            "overflow",
+            "rop",
+            "shellcode",
+            "elf",
+            "stack",
+            "heap",
+            "libc",
+            "gadget",
+            "format string",
+            "bof",
         ]
 
         for keyword in pwn_keywords:
@@ -237,7 +274,7 @@ class PwnEngine(SolvingEngine):
 
         # Check for remote target (usually nc)
         if challenge.remote:
-            if 'nc ' in challenge.remote or ':' in challenge.remote:
+            if "nc " in challenge.remote or ":" in challenge.remote:
                 score += 0.1
 
         return min(score, 1.0)
@@ -247,7 +284,7 @@ class PwnEngine(SolvingEngine):
         try:
             content = self._read_file(file_path, binary=True)
             if content and len(content) >= 4:
-                return content[:4] == b'\x7fELF'
+                return content[:4] == b"\x7fELF"
         except Exception:
             pass
         return False
@@ -298,8 +335,8 @@ class PwnEngine(SolvingEngine):
 
             # Parse gadgets from result
             gadgets = []
-            for line in gadgets_result.split('\n'):
-                if ':' in line and ('ret' in line.lower() or 'pop' in line.lower()):
+            for line in gadgets_result.split("\n"):
+                if ":" in line and ("ret" in line.lower() or "pop" in line.lower()):
                     gadgets.append(line.strip())
 
             return gadgets
@@ -309,11 +346,7 @@ class PwnEngine(SolvingEngine):
             return None
 
     def _generate_exploit_template(
-        self,
-        analysis: dict,
-        binary_path: str,
-        tools,
-        result: EngineResult
+        self, analysis: dict, binary_path: str, tools, result: EngineResult
     ) -> Optional[str]:
         """Generate exploit template based on analysis"""
         result.add_step("Generating exploit template")
@@ -329,9 +362,9 @@ class PwnEngine(SolvingEngine):
             "",
             "from pwn import *",
             "",
-            f"# Binary path",
+            "# Binary path",
             f'binary_path = "{binary_path}"',
-            f'elf = ELF(binary_path)',
+            "elf = ELF(binary_path)",
             "",
         ]
 
@@ -344,14 +377,16 @@ class PwnEngine(SolvingEngine):
         template_parts.append("")
 
         # Add connection setup
-        template_parts.extend([
-            "# Connection setup",
-            "# For local testing:",
-            "# p = process(binary_path)",
-            "# For remote:",
-            "# p = remote('HOST', PORT)",
-            "",
-        ])
+        template_parts.extend(
+            [
+                "# Connection setup",
+                "# For local testing:",
+                "# p = process(binary_path)",
+                "# For remote:",
+                "# p = remote('HOST', PORT)",
+                "",
+            ]
+        )
 
         # Add exploit based on vulnerability type
         if "buffer_overflow" in vuln_types:
@@ -364,22 +399,26 @@ class PwnEngine(SolvingEngine):
             template_parts.extend(self._get_heap_template())
 
         else:
-            template_parts.extend([
-                "# Generic payload template",
-                "payload = b'A' * offset",
-                "# Add your exploit here",
-                "",
-            ])
+            template_parts.extend(
+                [
+                    "# Generic payload template",
+                    "payload = b'A' * offset",
+                    "# Add your exploit here",
+                    "",
+                ]
+            )
 
         # Add interactive mode
-        template_parts.extend([
-            "",
-            "# Send payload",
-            "p.sendline(payload)",
-            "",
-            "# Get shell",
-            "p.interactive()",
-        ])
+        template_parts.extend(
+            [
+                "",
+                "# Send payload",
+                "p.sendline(payload)",
+                "",
+                "# Get shell",
+                "p.interactive()",
+            ]
+        )
 
         return "\n".join(template_parts)
 
@@ -397,52 +436,60 @@ class PwnEngine(SolvingEngine):
 
         if security.get("nx"):
             # NX enabled - need ROP
-            parts.extend([
-                "# NX enabled - using ROP chain",
-                "rop = ROP(elf)",
-                "",
-                "# Example: ret2libc",
-                "# libc = ELF('libc.so.6')",
-                "# libc.address = leaked_libc_base - libc.symbols['puts']",
-                "",
-                "# rop.call('system', [next(libc.search(b'/bin/sh'))])",
-                "",
-                "payload = b'A' * offset",
-                "payload += rop.chain()",
-            ])
+            parts.extend(
+                [
+                    "# NX enabled - using ROP chain",
+                    "rop = ROP(elf)",
+                    "",
+                    "# Example: ret2libc",
+                    "# libc = ELF('libc.so.6')",
+                    "# libc.address = leaked_libc_base - libc.symbols['puts']",
+                    "",
+                    "# rop.call('system', [next(libc.search(b'/bin/sh'))])",
+                    "",
+                    "payload = b'A' * offset",
+                    "payload += rop.chain()",
+                ]
+            )
         else:
             # NX disabled - shellcode
-            parts.extend([
-                "# NX disabled - using shellcode",
-                "shellcode = asm(shellcraft.sh())",
-                "",
-                "# Adjust buffer address as needed",
-                "buf_addr = 0x0  # TODO: Find buffer address",
-                "",
-                "payload = shellcode",
-                "payload = payload.ljust(offset, b'\\x90')",
-                "payload += p64(buf_addr)  # or p32 for 32-bit",
-            ])
+            parts.extend(
+                [
+                    "# NX disabled - using shellcode",
+                    "shellcode = asm(shellcraft.sh())",
+                    "",
+                    "# Adjust buffer address as needed",
+                    "buf_addr = 0x0  # TODO: Find buffer address",
+                    "",
+                    "payload = shellcode",
+                    "payload = payload.ljust(offset, b'\\x90')",
+                    "payload += p64(buf_addr)  # or p32 for 32-bit",
+                ]
+            )
 
         if security.get("canary"):
-            parts.extend([
-                "",
-                "# WARNING: Stack canary detected!",
-                "# Need to leak canary first or use format string",
-                "# canary = u64(leak[:8])",
-                "# payload = b'A' * offset_to_canary",
-                "# payload += p64(canary)",
-                "# payload += b'B' * 8  # saved rbp",
-                "# payload += <return address>",
-            ])
+            parts.extend(
+                [
+                    "",
+                    "# WARNING: Stack canary detected!",
+                    "# Need to leak canary first or use format string",
+                    "# canary = u64(leak[:8])",
+                    "# payload = b'A' * offset_to_canary",
+                    "# payload += p64(canary)",
+                    "# payload += b'B' * 8  # saved rbp",
+                    "# payload += <return address>",
+                ]
+            )
 
         if security.get("pie"):
-            parts.extend([
-                "",
-                "# WARNING: PIE enabled!",
-                "# Need to leak binary base address",
-                "# elf.address = leaked_addr - elf.symbols['main']",
-            ])
+            parts.extend(
+                [
+                    "",
+                    "# WARNING: PIE enabled!",
+                    "# Need to leak binary base address",
+                    "# elf.address = leaked_addr - elf.symbols['main']",
+                ]
+            )
 
         return parts
 
@@ -512,15 +559,11 @@ class PwnEngine(SolvingEngine):
         try:
             if arch == "x86":
                 shellcode_result = tools.shellcode_generate(
-                    arch="x86",
-                    os="linux",
-                    payload_type="shell"
+                    arch="x86", os="linux", payload_type="shell"
                 )
             else:
                 shellcode_result = tools.shellcode_generate(
-                    arch="amd64",
-                    os="linux",
-                    payload_type="shell"
+                    arch="amd64", os="linux", payload_type="shell"
                 )
 
             result.add_step(f"Shellcode generated ({len(shellcode_result)} bytes)")

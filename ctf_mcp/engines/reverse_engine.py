@@ -4,18 +4,18 @@ Specialized engine for reverse engineering challenges
 """
 
 import re
-import struct
 import time
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
 
 # Optional analysis tools
 try:
-    import capstone
+    import capstone  # noqa: F401  (availability probe)
+
     CAPSTONE_AVAILABLE = True
 except ImportError:
     CAPSTONE_AVAILABLE = False
@@ -36,30 +36,33 @@ class ReverseEngine(SolvingEngine):
 
     # File magic signatures
     FILE_SIGNATURES = {
-        'elf32': (b'\x7fELF\x01', 'ELF 32-bit'),
-        'elf64': (b'\x7fELF\x02', 'ELF 64-bit'),
-        'pe': (b'MZ', 'PE executable'),
-        'macho': (b'\xfe\xed\xfa\xce', 'Mach-O 32-bit'),
-        'macho64': (b'\xfe\xed\xfa\xcf', 'Mach-O 64-bit'),
-        'java_class': (b'\xca\xfe\xba\xbe', 'Java class'),
-        'dex': (b'dex\n', 'Android DEX'),
-        'pyc': (b'\x03\xf3\r\n', 'Python bytecode'),
+        "elf32": (b"\x7fELF\x01", "ELF 32-bit"),
+        "elf64": (b"\x7fELF\x02", "ELF 64-bit"),
+        "pe": (b"MZ", "PE executable"),
+        "macho": (b"\xfe\xed\xfa\xce", "Mach-O 32-bit"),
+        "macho64": (b"\xfe\xed\xfa\xcf", "Mach-O 64-bit"),
+        "java_class": (b"\xca\xfe\xba\xbe", "Java class"),
+        "dex": (b"dex\n", "Android DEX"),
+        "pyc": (b"\x03\xf3\r\n", "Python bytecode"),
     }
 
     # Packer/protector signatures
     PACKER_PATTERNS = {
-        'upx': [b'UPX!', b'UPX0', b'UPX1'],
-        'vmprotect': [b'VMProtect'],
-        'themida': [b'Themida'],
-        'aspack': [b'ASPack'],
-        'petite': [b'petite'],
+        "upx": [b"UPX!", b"UPX0", b"UPX1"],
+        "vmprotect": [b"VMProtect"],
+        "themida": [b"Themida"],
+        "aspack": [b"ASPack"],
+        "petite": [b"petite"],
     }
 
     # Anti-debugging patterns
     ANTI_DEBUG_PATTERNS = [
-        r'IsDebuggerPresent', r'CheckRemoteDebuggerPresent',
-        r'NtQueryInformationProcess', r'ptrace',
-        r'PTRACE_TRACEME', r'anti.?debug',
+        r"IsDebuggerPresent",
+        r"CheckRemoteDebuggerPresent",
+        r"NtQueryInformationProcess",
+        r"ptrace",
+        r"PTRACE_TRACEME",
+        r"anti.?debug",
     ]
 
     @property
@@ -112,15 +115,15 @@ class ReverseEngine(SolvingEngine):
 
         # Generate recommendations based on file type
         for ft in analysis["file_types"]:
-            if 'ELF' in ft.get('type', ''):
+            if "ELF" in ft.get("type", ""):
                 analysis["recommendations"].append("Use Ghidra/IDA for static analysis")
-            elif 'PE' in ft.get('type', ''):
+            elif "PE" in ft.get("type", ""):
                 analysis["recommendations"].append("Use x64dbg/IDA for Windows binary")
-            elif 'Python' in ft.get('type', ''):
+            elif "Python" in ft.get("type", ""):
                 analysis["recommendations"].append("Use uncompyle6/pycdc to decompile")
-            elif 'Java' in ft.get('type', ''):
+            elif "Java" in ft.get("type", ""):
                 analysis["recommendations"].append("Use jadx/jd-gui for decompilation")
-            elif 'DEX' in ft.get('type', ''):
+            elif "DEX" in ft.get("type", ""):
                 analysis["recommendations"].append("Use jadx/apktool for Android analysis")
 
         return analysis
@@ -151,7 +154,7 @@ class ReverseEngine(SolvingEngine):
                 packer = self._detect_packer(file_path)
                 if packer:
                     result.add_step(f"Detected packer: {packer}")
-                    if packer.lower() == 'upx':
+                    if packer.lower() == "upx":
                         unpack_result = self._try_upx_unpack(file_path, tools, result)
                         if unpack_result:
                             binary_content = unpack_result
@@ -164,7 +167,7 @@ class ReverseEngine(SolvingEngine):
                         result.success = True
                         result.flag = flags[0]
                         result.confidence = 0.95
-                        result.add_step(f"Found flag in strings!")
+                        result.add_step("Found flag in strings!")
                         result.duration = time.time() - start_time
                         return result
 
@@ -184,11 +187,13 @@ class ReverseEngine(SolvingEngine):
                 result.success = True
                 result.confidence = 0.5
                 result.data = result.data or {}
-                result.data.update({
-                    "file_types": [f.get('type') for f in analysis["file_types"]],
-                    "interesting_strings": analysis["strings"][:10],
-                    "recommendations": analysis["recommendations"],
-                })
+                result.data.update(
+                    {
+                        "file_types": [f.get("type") for f in analysis["file_types"]],
+                        "interesting_strings": analysis["strings"][:10],
+                        "recommendations": analysis["recommendations"],
+                    }
+                )
                 result.add_step("Analysis complete - manual review required")
             else:
                 result.success = False
@@ -208,9 +213,20 @@ class ReverseEngine(SolvingEngine):
 
         # Keyword matching
         reverse_keywords = [
-            'reverse', 'reversing', 'binary', 'disassemble', 'decompile',
-            'analysis', 'elf', 'executable', 'crack', 'keygen',
-            'patch', 'debug', 'algorithm', 'obfuscate',
+            "reverse",
+            "reversing",
+            "binary",
+            "disassemble",
+            "decompile",
+            "analysis",
+            "elf",
+            "executable",
+            "crack",
+            "keygen",
+            "patch",
+            "debug",
+            "algorithm",
+            "obfuscate",
         ]
 
         for keyword in reverse_keywords:
@@ -224,7 +240,7 @@ class ReverseEngine(SolvingEngine):
                 break
 
         # Check file extensions
-        exe_extensions = ['.exe', '.elf', '.bin', '.so', '.dll', '.pyc', '.class']
+        exe_extensions = [".exe", ".elf", ".bin", ".so", ".dll", ".pyc", ".class"]
         for file_path in challenge.files:
             if any(file_path.lower().endswith(ext) for ext in exe_extensions):
                 score += 0.2
@@ -282,19 +298,17 @@ class ReverseEngine(SolvingEngine):
             return []
 
         # ASCII strings
-        ascii_pattern = rb'[\x20-\x7e]{' + str(min_length).encode() + rb',}'
-        strings = [s.decode('ascii', errors='ignore')
-                   for s in re.findall(ascii_pattern, content)]
+        ascii_pattern = rb"[\x20-\x7e]{" + str(min_length).encode() + rb",}"
+        strings = [s.decode("ascii", errors="ignore") for s in re.findall(ascii_pattern, content)]
 
         # UTF-16 strings (Windows)
-        utf16_pattern = rb'(?:[\x20-\x7e]\x00){' + str(min_length).encode() + rb',}'
+        utf16_pattern = rb"(?:[\x20-\x7e]\x00){" + str(min_length).encode() + rb",}"
         utf16_matches = re.findall(utf16_pattern, content)
-        strings.extend([s.decode('utf-16-le', errors='ignore')
-                       for s in utf16_matches])
+        strings.extend([s.decode("utf-16-le", errors="ignore") for s in utf16_matches])
 
         # Filter out common noise
         filtered = []
-        noise_patterns = [r'^\.', r'^_', r'^\s*$']
+        noise_patterns = [r"^\.", r"^_", r"^\s*$"]
         for s in strings:
             if not any(re.match(p, s) for p in noise_patterns):
                 filtered.append(s)
@@ -329,7 +343,7 @@ class ReverseEngine(SolvingEngine):
     def _detect_xor_pattern(self, disasm: str, result: EngineResult) -> Optional[int]:
         """Detect XOR obfuscation patterns"""
         # Look for XOR with constant
-        xor_pattern = r'xor\s+\w+,\s*0x([0-9a-fA-F]+)'
+        xor_pattern = r"xor\s+\w+,\s*0x([0-9a-fA-F]+)"
         matches = re.findall(xor_pattern, disasm)
 
         if matches:

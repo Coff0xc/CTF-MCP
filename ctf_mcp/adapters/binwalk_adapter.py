@@ -6,10 +6,10 @@ Interface for binwalk firmware analysis tool
 import os
 import re
 import tempfile
-from typing import Any, Optional
+from typing import Optional
 
-from .base import ToolAdapter, AdapterResult
 from ..utils.security import InputValidator, SecurityError
+from .base import AdapterResult, ToolAdapter
 
 
 class BinwalkAdapter(ToolAdapter):
@@ -42,7 +42,7 @@ class BinwalkAdapter(ToolAdapter):
     def _get_version(self) -> Optional[str]:
         result = self._run_command([self.tool_name, "--help"], timeout=10)
         if result.success:
-            match = re.search(r'Binwalk v(\d+\.\d+\.\d+)', result.output)
+            match = re.search(r"Binwalk v(\d+\.\d+\.\d+)", result.output)
             if match:
                 return match.group(1)
         return None
@@ -73,18 +73,20 @@ class BinwalkAdapter(ToolAdapter):
         if result.success:
             # Parse signatures
             signatures = []
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 # Skip header and empty lines
-                if not line.strip() or line.startswith('DECIMAL'):
+                if not line.strip() or line.startswith("DECIMAL"):
                     continue
 
-                match = re.match(r'(\d+)\s+0x([0-9A-Fa-f]+)\s+(.+)', line)
+                match = re.match(r"(\d+)\s+0x([0-9A-Fa-f]+)\s+(.+)", line)
                 if match:
-                    signatures.append({
-                        "offset_dec": int(match.group(1)),
-                        "offset_hex": match.group(2),
-                        "description": match.group(3).strip(),
-                    })
+                    signatures.append(
+                        {
+                            "offset_dec": int(match.group(1)),
+                            "offset_hex": match.group(2),
+                            "description": match.group(3).strip(),
+                        }
+                    )
 
             result.data = {
                 "signatures": signatures,
@@ -93,11 +95,7 @@ class BinwalkAdapter(ToolAdapter):
 
         return result
 
-    def extract(
-        self,
-        file_path: str,
-        output_dir: Optional[str] = None
-    ) -> AdapterResult:
+    def extract(self, file_path: str, output_dir: Optional[str] = None) -> AdapterResult:
         """
         Extract embedded files.
 
@@ -122,12 +120,7 @@ class BinwalkAdapter(ToolAdapter):
         if output_dir is None:
             output_dir = tempfile.mkdtemp(prefix="binwalk_")
 
-        args = [
-            self.tool_name,
-            "-e",  # Extract
-            "-C", output_dir,  # Output directory
-            file_path
-        ]
+        args = [self.tool_name, "-e", "-C", output_dir, file_path]  # Extract  # Output directory
 
         result = self._run_command(args, timeout=300)
 
@@ -141,10 +134,12 @@ class BinwalkAdapter(ToolAdapter):
                     for f in files:
                         full_path = os.path.join(root, f)
                         rel_path = os.path.relpath(full_path, extract_dir)
-                        extracted.append({
-                            "path": rel_path,
-                            "size": os.path.getsize(full_path),
-                        })
+                        extracted.append(
+                            {
+                                "path": rel_path,
+                                "size": os.path.getsize(full_path),
+                            }
+                        )
 
             result.data = {
                 "output_dir": extract_dir,
@@ -184,15 +179,17 @@ class BinwalkAdapter(ToolAdapter):
             entropy_regions = []
             high_entropy = False
 
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 # Look for entropy data
-                match = re.search(r'(\d+)\s+0x[0-9A-Fa-f]+\s+Entropy:\s*([\d.]+)', line)
+                match = re.search(r"(\d+)\s+0x[0-9A-Fa-f]+\s+Entropy:\s*([\d.]+)", line)
                 if match:
                     entropy_val = float(match.group(2))
-                    entropy_regions.append({
-                        "offset": int(match.group(1)),
-                        "entropy": entropy_val,
-                    })
+                    entropy_regions.append(
+                        {
+                            "offset": int(match.group(1)),
+                            "entropy": entropy_val,
+                        }
+                    )
                     if entropy_val > 0.9:  # High entropy threshold
                         high_entropy = True
 
@@ -204,12 +201,7 @@ class BinwalkAdapter(ToolAdapter):
 
         return result
 
-    def hexdump(
-        self,
-        file_path: str,
-        offset: int = 0,
-        length: int = 256
-    ) -> AdapterResult:
+    def hexdump(self, file_path: str, offset: int = 0, length: int = 256) -> AdapterResult:
         """
         Get hex dump of file region.
 
@@ -239,17 +231,17 @@ class BinwalkAdapter(ToolAdapter):
             return result
 
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 f.seek(offset)
                 data = f.read(length)
 
             # Format hex dump
             lines = []
             for i in range(0, len(data), 16):
-                chunk = data[i:i+16]
-                hex_part = ' '.join(f'{b:02x}' for b in chunk)
-                ascii_part = ''.join(chr(b) if 32 <= b < 127 else '.' for b in chunk)
-                lines.append(f'{offset+i:08x}  {hex_part:<48}  {ascii_part}')
+                chunk = data[i : i + 16]
+                hex_part = " ".join(f"{b:02x}" for b in chunk)
+                ascii_part = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+                lines.append(f"{offset+i:08x}  {hex_part:<48}  {ascii_part}")
 
             result.success = True
             result.data = {
@@ -257,18 +249,14 @@ class BinwalkAdapter(ToolAdapter):
                 "length": len(data),
                 "hex": data.hex(),
             }
-            result.output = '\n'.join(lines)
+            result.output = "\n".join(lines)
 
         except Exception as e:
             result.error = str(e)
 
         return result
 
-    def signature_scan(
-        self,
-        file_path: str,
-        signature_type: Optional[str] = None
-    ) -> AdapterResult:
+    def signature_scan(self, file_path: str, signature_type: Optional[str] = None) -> AdapterResult:
         """
         Scan for specific signature types.
 
@@ -295,14 +283,16 @@ class BinwalkAdapter(ToolAdapter):
         if result.success and signature_type:
             # Filter results
             filtered = []
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 if signature_type.lower() in line.lower():
-                    match = re.match(r'(\d+)\s+0x([0-9A-Fa-f]+)\s+(.+)', line)
+                    match = re.match(r"(\d+)\s+0x([0-9A-Fa-f]+)\s+(.+)", line)
                     if match:
-                        filtered.append({
-                            "offset": int(match.group(1)),
-                            "description": match.group(3),
-                        })
+                        filtered.append(
+                            {
+                                "offset": int(match.group(1)),
+                                "description": match.group(3),
+                            }
+                        )
 
             result.data = {
                 "filter": signature_type,
@@ -342,9 +332,11 @@ class BinwalkAdapter(ToolAdapter):
             self.tool_name,
             "-e",
             "-M",  # Matryoshka mode
-            "-d", str(depth),  # Max depth
-            "-C", output_dir,
-            file_path
+            "-d",
+            str(depth),  # Max depth
+            "-C",
+            output_dir,
+            file_path,
         ]
 
         result = self._run_command(args, timeout=600)

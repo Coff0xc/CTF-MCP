@@ -6,9 +6,9 @@ Specialized engine for web security challenges
 import re
 import time
 import urllib.parse
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
@@ -16,12 +16,14 @@ if TYPE_CHECKING:
 # Optional HTTP client
 try:
     import httpx
+
     HTTPX_AVAILABLE = True
 except ImportError:
     HTTPX_AVAILABLE = False
 
 try:
     import requests
+
     REQUESTS_AVAILABLE = True
 except ImportError:
     REQUESTS_AVAILABLE = False
@@ -44,27 +46,62 @@ class WebEngine(SolvingEngine):
 
     # Vulnerability indicators
     SQLI_INDICATORS = [
-        'sql', 'query', 'select', 'insert', 'update', 'delete',
-        'database', 'mysql', 'postgres', 'sqlite', 'login', 'auth',
+        "sql",
+        "query",
+        "select",
+        "insert",
+        "update",
+        "delete",
+        "database",
+        "mysql",
+        "postgres",
+        "sqlite",
+        "login",
+        "auth",
     ]
 
     XSS_INDICATORS = [
-        'xss', 'script', 'alert', 'reflect', 'input', 'search',
-        'comment', 'message', 'post',
+        "xss",
+        "script",
+        "alert",
+        "reflect",
+        "input",
+        "search",
+        "comment",
+        "message",
+        "post",
     ]
 
     SSTI_INDICATORS = [
-        'template', 'jinja', 'twig', 'render', 'flask', 'django',
-        '{{', '{%', '${',
+        "template",
+        "jinja",
+        "twig",
+        "render",
+        "flask",
+        "django",
+        "{{",
+        "{%",
+        "${",
     ]
 
     LFI_INDICATORS = [
-        'file', 'include', 'path', 'page', 'load', 'read',
-        'download', 'view', 'open',
+        "file",
+        "include",
+        "path",
+        "page",
+        "load",
+        "read",
+        "download",
+        "view",
+        "open",
     ]
 
     JWT_INDICATORS = [
-        'jwt', 'token', 'bearer', 'authorization', 'auth',
+        "jwt",
+        "token",
+        "bearer",
+        "authorization",
+        "auth",
     ]
 
     @property
@@ -124,7 +161,7 @@ class WebEngine(SolvingEngine):
         # Check remote endpoint
         if challenge.remote:
             analysis["endpoints"].append(challenge.remote)
-            if 'http' in challenge.remote.lower():
+            if "http" in challenge.remote.lower():
                 analysis["detected_tech"].append("HTTP Service")
 
         return analysis
@@ -174,9 +211,7 @@ class WebEngine(SolvingEngine):
 
             # If we have a remote endpoint, try to interact
             if challenge.remote and (HTTPX_AVAILABLE or REQUESTS_AVAILABLE):
-                remote_result = self._try_remote_exploit(
-                    challenge.remote, analysis, tools, result
-                )
+                remote_result = self._try_remote_exploit(challenge.remote, analysis, tools, result)
                 if remote_result:
                     flags = self.find_flags(remote_result, challenge.flag_format)
                     if flags:
@@ -209,9 +244,24 @@ class WebEngine(SolvingEngine):
 
         # Keyword matching
         web_keywords = [
-            'web', 'http', 'url', 'sql', 'xss', 'csrf', 'cookie',
-            'session', 'login', 'admin', 'api', 'rest', 'graphql',
-            'php', 'javascript', 'html', 'form', 'input',
+            "web",
+            "http",
+            "url",
+            "sql",
+            "xss",
+            "csrf",
+            "cookie",
+            "session",
+            "login",
+            "admin",
+            "api",
+            "rest",
+            "graphql",
+            "php",
+            "javascript",
+            "html",
+            "form",
+            "input",
         ]
 
         for keyword in web_keywords:
@@ -219,14 +269,14 @@ class WebEngine(SolvingEngine):
                 score += 0.08
 
         # Check for HTTP URLs
-        if re.search(r'https?://', content):
+        if re.search(r"https?://", content):
             score += 0.2
 
         # Check remote endpoint
         if challenge.remote:
-            if 'http' in challenge.remote.lower():
+            if "http" in challenge.remote.lower():
                 score += 0.3
-            elif ':' in challenge.remote:
+            elif ":" in challenge.remote:
                 score += 0.1
 
         return min(score, 1.0)
@@ -234,7 +284,7 @@ class WebEngine(SolvingEngine):
     def _extract_jwt(self, content: str) -> Optional[str]:
         """Extract JWT token from content"""
         # JWT format: xxxxx.yyyyy.zzzzz
-        jwt_pattern = r'eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*'
+        jwt_pattern = r"eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*"
         match = re.search(jwt_pattern, content)
         return match.group(0) if match else None
 
@@ -263,12 +313,12 @@ class WebEngine(SolvingEngine):
 
         payloads = []
         try:
-            for technique in ['union', 'error', 'blind', 'time']:
+            for technique in ["union", "error", "blind", "time"]:
                 payload_result = tools.sql_payloads(dbms="mysql", technique=technique)
                 # Extract payloads from result
-                lines = payload_result.split('\n')
+                lines = payload_result.split("\n")
                 for line in lines:
-                    if "'" in line or '"' in line or '--' in line:
+                    if "'" in line or '"' in line or "--" in line:
                         payloads.append(line.strip())
         except Exception as ex:
             result.add_step(f"SQLi payload generation failed: {ex}")
@@ -281,11 +331,11 @@ class WebEngine(SolvingEngine):
 
         payloads = []
         try:
-            for engine in ['jinja2', 'twig', 'freemarker']:
+            for engine in ["jinja2", "twig", "freemarker"]:
                 payload_result = tools.ssti_payloads(engine=engine)
-                lines = payload_result.split('\n')
+                lines = payload_result.split("\n")
                 for line in lines:
-                    if '{{' in line or '{%' in line or '${' in line:
+                    if "{{" in line or "{%" in line or "${" in line:
                         payloads.append(line.strip())
         except Exception as ex:
             result.add_step(f"SSTI payload generation failed: {ex}")
@@ -299,9 +349,9 @@ class WebEngine(SolvingEngine):
         payloads = []
         try:
             payload_result = tools.lfi_payloads(os="linux", wrapper=True)
-            lines = payload_result.split('\n')
+            lines = payload_result.split("\n")
             for line in lines:
-                if '../' in line or 'php://' in line or 'file://' in line:
+                if "../" in line or "php://" in line or "file://" in line:
                     payloads.append(line.strip())
         except Exception as ex:
             result.add_step(f"LFI payload generation failed: {ex}")
@@ -309,17 +359,13 @@ class WebEngine(SolvingEngine):
         return payloads[:20]
 
     def _try_remote_exploit(
-        self,
-        remote: str,
-        analysis: dict,
-        tools,
-        result: EngineResult
+        self, remote: str, analysis: dict, tools, result: EngineResult
     ) -> Optional[str]:
         """Try to exploit remote endpoint"""
         result.add_step(f"Attempting remote exploitation: {remote}")
 
         # Ensure URL format
-        if not remote.startswith('http'):
+        if not remote.startswith("http"):
             remote = f"http://{remote}"
 
         try:
@@ -329,15 +375,20 @@ class WebEngine(SolvingEngine):
                 # Check for flags in response
                 flags = self.find_flags(response_text)
                 if flags:
-                    result.add_step(f"Found flag in initial response!")
+                    result.add_step("Found flag in initial response!")
                     return response_text
 
                 result.add_step(f"Got response ({len(response_text)} bytes)")
 
             # Try common endpoints
             common_paths = [
-                '/flag', '/flag.txt', '/admin', '/robots.txt',
-                '/.git/config', '/.env', '/api/flag',
+                "/flag",
+                "/flag.txt",
+                "/admin",
+                "/robots.txt",
+                "/.git/config",
+                "/.env",
+                "/api/flag",
             ]
 
             for path in common_paths:
@@ -372,24 +423,16 @@ class WebEngine(SolvingEngine):
         return None
 
     def _http_post(
-        self,
-        url: str,
-        data: dict = None,
-        json: dict = None,
-        timeout: float = 10.0
+        self, url: str, data: dict = None, json: dict = None, timeout: float = 10.0
     ) -> Optional[str]:
         """Make HTTP POST request"""
         try:
             if HTTPX_AVAILABLE:
                 with httpx.Client(timeout=timeout, verify=False) as client:
-                    response = client.post(
-                        url, data=data, json=json, follow_redirects=True
-                    )
+                    response = client.post(url, data=data, json=json, follow_redirects=True)
                     return response.text
             elif REQUESTS_AVAILABLE:
-                response = requests.post(
-                    url, data=data, json=json, timeout=timeout, verify=False
-                )
+                response = requests.post(url, data=data, json=json, timeout=timeout, verify=False)
                 return response.text
         except Exception:
             pass

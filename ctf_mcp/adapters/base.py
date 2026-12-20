@@ -12,17 +12,17 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any, Optional
 
-
 logger = logging.getLogger("ctf-mcp.adapter")
 
 
 class AdapterStatus(Enum):
     """Status of an adapter"""
-    AVAILABLE = auto()      # Tool is available and working
+
+    AVAILABLE = auto()  # Tool is available and working
     NOT_INSTALLED = auto()  # Tool is not installed
     VERSION_MISMATCH = auto()  # Tool version doesn't meet requirements
-    DISABLED = auto()       # Adapter is disabled by configuration
-    ERROR = auto()          # Error checking status
+    DISABLED = auto()  # Adapter is disabled by configuration
+    ERROR = auto()  # Error checking status
 
 
 @dataclass
@@ -38,6 +38,7 @@ class AdapterResult:
         return_code: Command return code (if applicable)
         data: Parsed/structured data from the output
     """
+
     success: bool = False
     output: str = ""
     error: Optional[str] = None
@@ -149,12 +150,13 @@ class ToolAdapter(ABC):
         """Compare version strings"""
         try:
             from packaging import version
+
             return version.parse(current) >= version.parse(required)
         except ImportError:
             # Fallback to tuple comparison for proper semantic versioning
             try:
-                cur_parts = [int(x) for x in current.split('.')]
-                req_parts = [int(x) for x in required.split('.')]
+                cur_parts = [int(x) for x in current.split(".")]
+                req_parts = [int(x) for x in required.split(".")]
                 return cur_parts >= req_parts
             except ValueError:
                 return True
@@ -265,7 +267,7 @@ class PythonLibraryAdapter(ToolAdapter):
         """Get library version"""
         try:
             module = __import__(self.tool_name)
-            return getattr(module, '__version__', 'unknown')
+            return getattr(module, "__version__", "unknown")
         except Exception:
             return None
 
@@ -298,10 +300,7 @@ class AdapterRegistry:
 
     def list_available(self) -> list[str]:
         """List only available adapters"""
-        return [
-            name for name, adapter in self._adapters.items()
-            if adapter.is_available
-        ]
+        return [name for name, adapter in self._adapters.items() if adapter.is_available]
 
     def get_status_report(self) -> dict[str, dict]:
         """Get status report for all adapters"""

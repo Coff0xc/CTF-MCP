@@ -6,10 +6,10 @@ Interface for hashcat password cracking tool
 import os
 import re
 import tempfile
-from typing import Any, Optional
+from typing import Optional
 
-from .base import ToolAdapter, AdapterResult
 from ..utils.security import InputValidator, SecurityError
+from .base import AdapterResult, ToolAdapter
 
 
 class HashcatAdapter(ToolAdapter):
@@ -60,7 +60,7 @@ class HashcatAdapter(ToolAdapter):
     def _get_version(self) -> Optional[str]:
         result = self._run_command([self.tool_name, "--version"], timeout=10)
         if result.success:
-            match = re.search(r'v(\d+\.\d+\.\d+)', result.output)
+            match = re.search(r"v(\d+\.\d+\.\d+)", result.output)
             if match:
                 return match.group(1)
         return None
@@ -88,23 +88,23 @@ class HashcatAdapter(ToolAdapter):
         hash_len = len(hash_value)
         hash_types = []
 
-        if re.match(r'^[a-f0-9]{32}$', hash_value, re.I):
+        if re.match(r"^[a-f0-9]{32}$", hash_value, re.I):
             hash_types.extend(["MD5", "NTLM", "MD4"])
-        elif re.match(r'^[a-f0-9]{40}$', hash_value, re.I):
+        elif re.match(r"^[a-f0-9]{40}$", hash_value, re.I):
             hash_types.extend(["SHA1", "MySQL5"])
-        elif re.match(r'^[a-f0-9]{64}$', hash_value, re.I):
+        elif re.match(r"^[a-f0-9]{64}$", hash_value, re.I):
             hash_types.extend(["SHA256", "SHA3-256"])
-        elif re.match(r'^[a-f0-9]{128}$', hash_value, re.I):
+        elif re.match(r"^[a-f0-9]{128}$", hash_value, re.I):
             hash_types.extend(["SHA512", "SHA3-512", "Whirlpool"])
-        elif hash_value.startswith('$1$'):
+        elif hash_value.startswith("$1$"):
             hash_types.append("MD5crypt")
-        elif hash_value.startswith('$5$'):
+        elif hash_value.startswith("$5$"):
             hash_types.append("SHA256crypt")
-        elif hash_value.startswith('$6$'):
+        elif hash_value.startswith("$6$"):
             hash_types.append("SHA512crypt")
-        elif hash_value.startswith('$2'):
+        elif hash_value.startswith("$2"):
             hash_types.append("bcrypt")
-        elif hash_value.startswith('$apr1$'):
+        elif hash_value.startswith("$apr1$"):
             hash_types.append("Apache MD5")
 
         result.success = True
@@ -113,7 +113,9 @@ class HashcatAdapter(ToolAdapter):
             "length": hash_len,
             "possible_types": hash_types,
         }
-        result.output = f"Possible types: {', '.join(hash_types)}" if hash_types else "Unknown hash type"
+        result.output = (
+            f"Possible types: {', '.join(hash_types)}" if hash_types else "Unknown hash type"
+        )
 
         return result
 
@@ -123,7 +125,7 @@ class HashcatAdapter(ToolAdapter):
         hash_type: str,
         wordlist: str,
         rules: Optional[str] = None,
-        timeout: int = 600
+        timeout: int = 600,
     ) -> AdapterResult:
         """
         Crack hash using dictionary attack.
@@ -157,15 +159,17 @@ class HashcatAdapter(ToolAdapter):
             return result
 
         # Create temp file for hash
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write(hash_value)
             hash_file = f.name
 
         try:
             args = [
                 self.tool_name,
-                "-m", str(mode),
-                "-a", "0",  # Dictionary attack
+                "-m",
+                str(mode),
+                "-a",
+                "0",  # Dictionary attack
                 hash_file,
                 wordlist,
                 "--potfile-disable",
@@ -180,7 +184,7 @@ class HashcatAdapter(ToolAdapter):
             # Check for cracked password
             if cmd_result.success or "Cracked" in cmd_result.output:
                 # Try to find cracked password in output
-                match = re.search(rf'{re.escape(hash_value)}:(.+)', cmd_result.output)
+                match = re.search(rf"{re.escape(hash_value)}:(.+)", cmd_result.output)
                 if match:
                     result.success = True
                     result.data = {
@@ -203,11 +207,7 @@ class HashcatAdapter(ToolAdapter):
         return result
 
     def crack_bruteforce(
-        self,
-        hash_value: str,
-        hash_type: str,
-        mask: str = "?a?a?a?a?a?a",
-        timeout: int = 600
+        self, hash_value: str, hash_type: str, mask: str = "?a?a?a?a?a?a", timeout: int = 600
     ) -> AdapterResult:
         """
         Crack hash using brute force with mask.
@@ -234,7 +234,7 @@ class HashcatAdapter(ToolAdapter):
         try:
             hash_value = InputValidator.validate_hash_value(hash_value)
             # Validate mask - only allow hashcat mask characters
-            if not re.match(r'^[\?ludsahb0-9a-fA-F]+$', mask):
+            if not re.match(r"^[\?ludsahb0-9a-fA-F]+$", mask):
                 raise SecurityError(f"Invalid mask format: {mask}")
         except SecurityError as e:
             result.error = str(e)
@@ -245,15 +245,17 @@ class HashcatAdapter(ToolAdapter):
             result.error = f"Unknown hash type: {hash_type}"
             return result
 
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write(hash_value)
             hash_file = f.name
 
         try:
             args = [
                 self.tool_name,
-                "-m", str(mode),
-                "-a", "3",  # Brute force
+                "-m",
+                str(mode),
+                "-a",
+                "3",  # Brute force
                 hash_file,
                 mask,
                 "--potfile-disable",
@@ -262,7 +264,7 @@ class HashcatAdapter(ToolAdapter):
 
             cmd_result = self._run_command(args, timeout=timeout)
 
-            match = re.search(rf'{re.escape(hash_value)}:(.+)', cmd_result.output)
+            match = re.search(rf"{re.escape(hash_value)}:(.+)", cmd_result.output)
             if match:
                 result.success = True
                 result.data = {
@@ -301,8 +303,8 @@ class HashcatAdapter(ToolAdapter):
         if result.success:
             # Parse benchmark speeds
             speeds = {}
-            for line in result.output.split('\n'):
-                match = re.search(r'Hashmode:\s*(\d+).*?Speed.*?:\s*([\d.]+\s*\w+/s)', line)
+            for line in result.output.split("\n"):
+                match = re.search(r"Hashmode:\s*(\d+).*?Speed.*?:\s*([\d.]+\s*\w+/s)", line)
                 if match:
                     speeds[match.group(1)] = match.group(2)
 

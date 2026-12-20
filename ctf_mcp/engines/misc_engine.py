@@ -6,9 +6,9 @@ Specialized engine for miscellaneous challenges
 import base64
 import re
 import time
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
@@ -30,23 +30,46 @@ class MiscEngine(SolvingEngine):
 
     # Common encodings to try
     ENCODINGS = [
-        'base64', 'base32', 'base16', 'base58', 'base85',
-        'rot13', 'hex', 'binary', 'url', 'html',
-        'morse', 'braille', 'nato',
+        "base64",
+        "base32",
+        "base16",
+        "base58",
+        "base85",
+        "rot13",
+        "hex",
+        "binary",
+        "url",
+        "html",
+        "morse",
+        "braille",
+        "nato",
     ]
 
     # OSINT indicators
     OSINT_INDICATORS = [
-        r'osint', r'find', r'locate', r'search',
-        r'google', r'social', r'username', r'email',
-        r'geolocation', r'exif', r'metadata',
+        r"osint",
+        r"find",
+        r"locate",
+        r"search",
+        r"google",
+        r"social",
+        r"username",
+        r"email",
+        r"geolocation",
+        r"exif",
+        r"metadata",
     ]
 
     # Programming challenge indicators
     PROGRAMMING_INDICATORS = [
-        r'algorithm', r'optimize', r'implement',
-        r'solve', r'calculate', r'compute',
-        r'dynamic programming', r'recursive',
+        r"algorithm",
+        r"optimize",
+        r"implement",
+        r"solve",
+        r"calculate",
+        r"compute",
+        r"dynamic programming",
+        r"recursive",
     ]
 
     @property
@@ -81,11 +104,11 @@ class MiscEngine(SolvingEngine):
             analysis["challenge_type"].append("programming")
             analysis["recommendations"].append("Implement the algorithm or solve the puzzle")
 
-        if re.search(r'qr|barcode', content.lower()):
+        if re.search(r"qr|barcode", content.lower()):
             analysis["challenge_type"].append("qr_code")
             analysis["recommendations"].append("Decode QR code with zbarimg or online tools")
 
-        if re.search(r'audio|wav|mp3|spectrogram', content.lower()):
+        if re.search(r"audio|wav|mp3|spectrogram", content.lower()):
             analysis["challenge_type"].append("audio")
             analysis["recommendations"].append("Check spectrogram with Audacity/Sonic Visualizer")
 
@@ -201,27 +224,27 @@ class MiscEngine(SolvingEngine):
         detected = []
 
         # Base64
-        if re.search(r'[A-Za-z0-9+/]{20,}={0,2}', content):
+        if re.search(r"[A-Za-z0-9+/]{20,}={0,2}", content):
             detected.append("base64")
 
         # Hex
-        if re.search(r'(?:0x)?[0-9a-fA-F]{20,}', content):
+        if re.search(r"(?:0x)?[0-9a-fA-F]{20,}", content):
             detected.append("hex")
 
         # Binary
-        if re.search(r'[01]{20,}', content):
+        if re.search(r"[01]{20,}", content):
             detected.append("binary")
 
         # Morse
-        if re.search(r'[\.\-\s]{10,}', content):
+        if re.search(r"[\.\-\s]{10,}", content):
             detected.append("morse")
 
         # URL encoding
-        if re.search(r'%[0-9a-fA-F]{2}', content):
+        if re.search(r"%[0-9a-fA-F]{2}", content):
             detected.append("url")
 
         # Base32
-        if re.search(r'[A-Z2-7]{20,}={0,6}', content):
+        if re.search(r"[A-Z2-7]{20,}={0,6}", content):
             detected.append("base32")
 
         return detected
@@ -231,15 +254,15 @@ class MiscEngine(SolvingEngine):
         blocks = []
 
         # Base64-like blocks
-        b64_matches = re.findall(r'[A-Za-z0-9+/]{20,}={0,2}', content)
+        b64_matches = re.findall(r"[A-Za-z0-9+/]{20,}={0,2}", content)
         blocks.extend(b64_matches[:5])
 
         # Hex blocks
-        hex_matches = re.findall(r'(?:0x)?[0-9a-fA-F]{20,}', content)
+        hex_matches = re.findall(r"(?:0x)?[0-9a-fA-F]{20,}", content)
         blocks.extend(hex_matches[:5])
 
         # Binary blocks
-        bin_matches = re.findall(r'[01]{20,}', content)
+        bin_matches = re.findall(r"[01]{20,}", content)
         blocks.extend(bin_matches[:5])
 
         return blocks
@@ -257,7 +280,7 @@ class MiscEngine(SolvingEngine):
 
                 # Try base64
                 try:
-                    attempt = base64.b64decode(decoded).decode('utf-8', errors='ignore')
+                    attempt = base64.b64decode(decoded).decode("utf-8", errors="ignore")
                     if self._is_printable(attempt):
                         decoded = attempt
                         result.add_step(f"Base64 decoded: {decoded[:50]}...")
@@ -267,9 +290,9 @@ class MiscEngine(SolvingEngine):
 
                 # Try hex
                 try:
-                    clean = decoded.replace(' ', '').replace('0x', '')
-                    if re.match(r'^[0-9a-fA-F]+$', clean) and len(clean) % 2 == 0:
-                        attempt = bytes.fromhex(clean).decode('utf-8', errors='ignore')
+                    clean = decoded.replace(" ", "").replace("0x", "")
+                    if re.match(r"^[0-9a-fA-F]+$", clean) and len(clean) % 2 == 0:
+                        attempt = bytes.fromhex(clean).decode("utf-8", errors="ignore")
                         if self._is_printable(attempt):
                             decoded = attempt
                             result.add_step(f"Hex decoded: {decoded[:50]}...")
@@ -279,10 +302,10 @@ class MiscEngine(SolvingEngine):
 
                 # Try binary
                 try:
-                    clean = decoded.replace(' ', '')
-                    if re.match(r'^[01]+$', clean) and len(clean) % 8 == 0:
-                        chars = [chr(int(clean[i:i+8], 2)) for i in range(0, len(clean), 8)]
-                        attempt = ''.join(chars)
+                    clean = decoded.replace(" ", "")
+                    if re.match(r"^[01]+$", clean) and len(clean) % 8 == 0:
+                        chars = [chr(int(clean[i : i + 8], 2)) for i in range(0, len(clean), 8)]
+                        attempt = "".join(chars)
                         if self._is_printable(attempt):
                             decoded = attempt
                             result.add_step(f"Binary decoded: {decoded[:50]}...")
@@ -304,7 +327,7 @@ class MiscEngine(SolvingEngine):
         result.add_step("Trying ROT bruteforce")
 
         # Extract alphabetic content
-        alpha = re.sub(r'[^a-zA-Z]', '', content)
+        alpha = re.sub(r"[^a-zA-Z]", "", content)
         if len(alpha) < 10:
             return None
 
@@ -326,8 +349,8 @@ class MiscEngine(SolvingEngine):
 
         # Convert to bytes
         try:
-            if re.match(r'^[0-9a-fA-F]+$', data.replace(' ', '')):
-                data_bytes = bytes.fromhex(data.replace(' ', ''))
+            if re.match(r"^[0-9a-fA-F]+$", data.replace(" ", "")):
+                data_bytes = bytes.fromhex(data.replace(" ", ""))
             else:
                 data_bytes = data.encode()
         except Exception:
@@ -337,7 +360,7 @@ class MiscEngine(SolvingEngine):
         for key in range(256):
             try:
                 decrypted = bytes([b ^ key for b in data_bytes])
-                text = decrypted.decode('utf-8', errors='ignore')
+                text = decrypted.decode("utf-8", errors="ignore")
 
                 if self._is_printable(text) and self.find_flags(text):
                     result.add_step(f"XOR key 0x{key:02x} found potential flag")
@@ -351,17 +374,17 @@ class MiscEngine(SolvingEngine):
         """Apply ROT-N cipher"""
         result = []
         for char in text:
-            if 'a' <= char <= 'z':
-                result.append(chr((ord(char) - ord('a') + n) % 26 + ord('a')))
-            elif 'A' <= char <= 'Z':
-                result.append(chr((ord(char) - ord('A') + n) % 26 + ord('A')))
+            if "a" <= char <= "z":
+                result.append(chr((ord(char) - ord("a") + n) % 26 + ord("a")))
+            elif "A" <= char <= "Z":
+                result.append(chr((ord(char) - ord("A") + n) % 26 + ord("A")))
             else:
                 result.append(char)
-        return ''.join(result)
+        return "".join(result)
 
     def _is_printable(self, text: str) -> bool:
         """Check if text is mostly printable"""
         if not text:
             return False
-        printable = sum(1 for c in text if c.isprintable() or c in '\n\r\t')
+        printable = sum(1 for c in text if c.isprintable() or c in "\n\r\t")
         return printable / len(text) > 0.8

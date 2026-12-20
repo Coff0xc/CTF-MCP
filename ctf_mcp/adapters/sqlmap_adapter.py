@@ -3,14 +3,12 @@ SQLMap Adapter
 Interface for sqlmap SQL injection tool
 """
 
-import json
-import os
 import re
 import tempfile
-from typing import Any, Optional
+from typing import Optional
 
-from .base import ToolAdapter, AdapterResult
 from ..utils.security import InputValidator, SecurityError
+from .base import AdapterResult, ToolAdapter
 
 
 class SqlmapAdapter(ToolAdapter):
@@ -44,7 +42,7 @@ class SqlmapAdapter(ToolAdapter):
         result = self._run_command([self.tool_name, "--version"], timeout=10)
         if result.success:
             # Parse version from output
-            match = re.search(r'(\d+\.\d+(?:\.\d+)?)', result.output)
+            match = re.search(r"(\d+\.\d+(?:\.\d+)?)", result.output)
             if match:
                 return match.group(1)
         return None
@@ -56,7 +54,7 @@ class SqlmapAdapter(ToolAdapter):
         cookie: Optional[str] = None,
         level: int = 1,
         risk: int = 1,
-        timeout: int = 300
+        timeout: int = 300,
     ) -> AdapterResult:
         """
         Scan URL for SQL injection vulnerabilities.
@@ -88,11 +86,15 @@ class SqlmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "-u", url,
+            "-u",
+            url,
             "--batch",  # Non-interactive
-            "--level", str(level),
-            "--risk", str(risk),
-            "--output-dir", tempfile.gettempdir(),
+            "--level",
+            str(level),
+            "--risk",
+            str(risk),
+            "--output-dir",
+            tempfile.gettempdir(),
         ]
 
         if data:
@@ -110,15 +112,15 @@ class SqlmapAdapter(ToolAdapter):
             # Check for injection points
             if "injectable" in result.output.lower():
                 vuln_match = re.findall(
-                    r"Parameter: (\w+).*?Type: ([^\n]+)",
-                    result.output,
-                    re.DOTALL
+                    r"Parameter: (\w+).*?Type: ([^\n]+)", result.output, re.DOTALL
                 )
                 for param, vuln_type in vuln_match:
-                    vulnerabilities.append({
-                        "parameter": param,
-                        "type": vuln_type.strip(),
-                    })
+                    vulnerabilities.append(
+                        {
+                            "parameter": param,
+                            "type": vuln_type.strip(),
+                        }
+                    )
 
             result.success = True
             result.data = {
@@ -129,11 +131,7 @@ class SqlmapAdapter(ToolAdapter):
         return result
 
     def enumerate_dbs(
-        self,
-        url: str,
-        data: Optional[str] = None,
-        cookie: Optional[str] = None,
-        timeout: int = 300
+        self, url: str, data: Optional[str] = None, cookie: Optional[str] = None, timeout: int = 300
     ) -> AdapterResult:
         """
         Enumerate databases.
@@ -158,7 +156,8 @@ class SqlmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "-u", url,
+            "-u",
+            url,
             "--batch",
             "--dbs",
         ]
@@ -176,14 +175,14 @@ class SqlmapAdapter(ToolAdapter):
             databases = []
             in_db_list = False
 
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 if "available databases" in line.lower():
                     in_db_list = True
                     continue
                 if in_db_list:
                     line = line.strip()
-                    if line.startswith('[*]'):
-                        db_name = line.replace('[*]', '').strip()
+                    if line.startswith("[*]"):
+                        db_name = line.replace("[*]", "").strip()
                         if db_name:
                             databases.append(db_name)
                     elif not line:
@@ -199,7 +198,7 @@ class SqlmapAdapter(ToolAdapter):
         database: str,
         data: Optional[str] = None,
         cookie: Optional[str] = None,
-        timeout: int = 300
+        timeout: int = 300,
     ) -> AdapterResult:
         """
         Enumerate tables in database.
@@ -226,9 +225,11 @@ class SqlmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "-u", url,
+            "-u",
+            url,
             "--batch",
-            "-D", database,
+            "-D",
+            database,
             "--tables",
         ]
 
@@ -245,17 +246,17 @@ class SqlmapAdapter(ToolAdapter):
             tables = []
             in_table_list = False
 
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 if "tables" in line.lower() and database in line:
                     in_table_list = True
                     continue
                 if in_table_list:
                     line = line.strip()
-                    if line.startswith('|'):
-                        table_name = line.strip('| ').strip()
-                        if table_name and table_name not in ['-' * len(table_name)]:
+                    if line.startswith("|"):
+                        table_name = line.strip("| ").strip()
+                        if table_name and table_name not in ["-" * len(table_name)]:
                             tables.append(table_name)
-                    elif line.startswith('+'):
+                    elif line.startswith("+"):
                         continue
                     elif not line:
                         break
@@ -271,7 +272,7 @@ class SqlmapAdapter(ToolAdapter):
         table: str,
         data: Optional[str] = None,
         cookie: Optional[str] = None,
-        timeout: int = 600
+        timeout: int = 600,
     ) -> AdapterResult:
         """
         Dump table contents.
@@ -300,10 +301,13 @@ class SqlmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "-u", url,
+            "-u",
+            url,
             "--batch",
-            "-D", database,
-            "-T", table,
+            "-D",
+            database,
+            "-T",
+            table,
             "--dump",
         ]
 
@@ -329,7 +333,7 @@ class SqlmapAdapter(ToolAdapter):
         url: str,
         shell_type: str = "sql",
         data: Optional[str] = None,
-        cookie: Optional[str] = None
+        cookie: Optional[str] = None,
     ) -> AdapterResult:
         """
         Get interactive shell.
@@ -358,7 +362,8 @@ class SqlmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "-u", url,
+            "-u",
+            url,
         ]
 
         if data:
@@ -382,11 +387,7 @@ class SqlmapAdapter(ToolAdapter):
 
         return result
 
-    def test_waf(
-        self,
-        url: str,
-        timeout: int = 60
-    ) -> AdapterResult:
+    def test_waf(self, url: str, timeout: int = 60) -> AdapterResult:
         """
         Test for WAF/IPS presence.
 
@@ -408,7 +409,8 @@ class SqlmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "-u", url,
+            "-u",
+            url,
             "--batch",
             "--identify-waf",
         ]

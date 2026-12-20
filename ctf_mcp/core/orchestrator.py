@@ -14,16 +14,17 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional, Union
 
-from .classifier import ChallengeClassifier, ChallengeType, ClassificationResult
+from .classifier import ChallengeClassifier, ClassificationResult
+from .executor import ExecutionResult, StrategyExecutor
 from .planner import SolvingPlanner, SolvingStrategy
-from .executor import StrategyExecutor, ExecutionResult
-from .session import SolveSession, SessionState
+from .session import SessionState, SolveSession
 
 logger = logging.getLogger("ctf-mcp.orchestrator")
 
 
 class SolveStatus(Enum):
     """Status of a solve attempt"""
+
     PENDING = "pending"
     CLASSIFYING = "classifying"
     PLANNING = "planning"
@@ -49,6 +50,7 @@ class Challenge:
         category_hint: Optional category hint from CTF platform
         metadata: Additional metadata
     """
+
     name: str
     description: str = ""
     files: list[str] = field(default_factory=list)
@@ -61,22 +63,14 @@ class Challenge:
     def from_file(cls, file_path: str, **kwargs) -> "Challenge":
         """Create a challenge from a single file"""
         path = Path(file_path)
-        return cls(
-            name=path.stem,
-            files=[str(path.absolute())],
-            **kwargs
-        )
+        return cls(name=path.stem, files=[str(path.absolute())], **kwargs)
 
     @classmethod
     def from_directory(cls, dir_path: str, **kwargs) -> "Challenge":
         """Create a challenge from a directory of files"""
         path = Path(dir_path)
         files = [str(f.absolute()) for f in path.iterdir() if f.is_file()]
-        return cls(
-            name=path.name,
-            files=files,
-            **kwargs
-        )
+        return cls(name=path.name, files=files, **kwargs)
 
 
 @dataclass
@@ -94,6 +88,7 @@ class SolveResult:
         error: Error message if failed
         session_id: ID of the solve session
     """
+
     status: SolveStatus
     flag: Optional[str] = None
     classification: Optional[ClassificationResult] = None
@@ -218,7 +213,7 @@ class CTFOrchestrator:
             execution_results = []
             flag = None
 
-            for i, strategy in enumerate(strategies[:self.max_strategies]):
+            for i, strategy in enumerate(strategies[: self.max_strategies]):
                 # Check timeout
                 elapsed = time.time() - start_time
                 if elapsed >= self.timeout:
@@ -232,14 +227,12 @@ class CTFOrchestrator:
                         session_id=session.session_id,
                     )
 
-                logger.info("Trying strategy %d/%d: %s", i+1, len(strategies), strategy.name)
+                logger.info("Trying strategy %d/%d: %s", i + 1, len(strategies), strategy.name)
                 strategies_tried.append(strategy)
 
                 # Execute strategy with remaining time
                 remaining_time = self.timeout - elapsed
-                result = await self._execute(
-                    challenge, strategy, timeout=remaining_time
-                )
+                result = await self._execute(challenge, strategy, timeout=remaining_time)
                 execution_results.append(result)
                 session.add_execution_result(result)
 
@@ -320,9 +313,7 @@ class CTFOrchestrator:
         )
 
     async def _plan(
-        self,
-        challenge: Challenge,
-        classification: ClassificationResult
+        self, challenge: Challenge, classification: ClassificationResult
     ) -> list[SolvingStrategy]:
         """Generate solving strategies"""
         return await asyncio.to_thread(
@@ -334,10 +325,7 @@ class CTFOrchestrator:
         )
 
     async def _execute(
-        self,
-        challenge: Challenge,
-        strategy: SolvingStrategy,
-        timeout: float
+        self, challenge: Challenge, strategy: SolvingStrategy, timeout: float
     ) -> ExecutionResult:
         """Execute a solving strategy"""
         return await self.executor.execute(
@@ -366,10 +354,7 @@ class CTFOrchestrator:
 
 
 # Convenience function for simple usage
-async def solve_challenge(
-    challenge: Union[Challenge, str],
-    **kwargs
-) -> SolveResult:
+async def solve_challenge(challenge: Union[Challenge, str], **kwargs) -> SolveResult:
     """
     Convenience function to solve a challenge.
 

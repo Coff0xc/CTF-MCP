@@ -8,13 +8,17 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
+
+if TYPE_CHECKING:
+    from ..config import LLMConfig
 
 logger = logging.getLogger("ctf-mcp.llm.provider")
 
 
 class MessageRole(Enum):
     """Message roles in conversation"""
+
     SYSTEM = "system"
     USER = "user"
     ASSISTANT = "assistant"
@@ -33,6 +37,7 @@ class Message:
         tool_calls: Optional list of tool calls (for assistant messages)
         tool_call_id: Optional ID for tool response messages
     """
+
     role: str
     content: str
     name: Optional[str] = None
@@ -81,6 +86,7 @@ class ToolCall:
         name: Tool name to call
         arguments: Arguments as JSON string
     """
+
     id: str
     name: str
     arguments: str
@@ -92,7 +98,7 @@ class ToolCall:
             "function": {
                 "name": self.name,
                 "arguments": self.arguments,
-            }
+            },
         }
 
 
@@ -108,6 +114,7 @@ class LLMResponse:
         usage: Token usage statistics
         raw: Raw response from the provider
     """
+
     content: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
     finish_reason: str = "stop"
@@ -139,7 +146,7 @@ class LLMProviderBase(ABC):
         Args:
             config: LLM configuration
         """
-        from ..config import LLMConfig
+
         self.config = config
         self.logger = logging.getLogger(f"ctf-mcp.llm.{self.name}")
 
@@ -151,10 +158,7 @@ class LLMProviderBase(ABC):
 
     @abstractmethod
     async def complete(
-        self,
-        messages: list[Message],
-        tools: Optional[list[dict]] = None,
-        **kwargs
+        self, messages: list[Message], tools: Optional[list[dict]] = None, **kwargs
     ) -> LLMResponse:
         """
         Generate a completion from the LLM.
@@ -170,11 +174,7 @@ class LLMProviderBase(ABC):
         pass
 
     @abstractmethod
-    async def stream(
-        self,
-        messages: list[Message],
-        **kwargs
-    ) -> AsyncIterator[str]:
+    async def stream(self, messages: list[Message], **kwargs) -> AsyncIterator[str]:
         """
         Stream a completion from the LLM.
 

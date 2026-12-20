@@ -4,11 +4,13 @@ OpenAI LLM Provider
 Supports OpenAI API (GPT-4, GPT-4o, etc.) and Azure OpenAI.
 """
 
-import json
 import logging
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, AsyncIterator, Optional
 
 from .base import LLMProviderBase, LLMResponse, Message, ToolCall
+
+if TYPE_CHECKING:
+    from ..config import LLMConfig
 
 logger = logging.getLogger("ctf-mcp.llm.openai")
 
@@ -39,12 +41,12 @@ class OpenAIProvider(LLMProviderBase):
                 from openai import AsyncOpenAI
             except ImportError:
                 raise ImportError(
-                    "OpenAI package not installed. "
-                    "Install with: pip install openai"
+                    "OpenAI package not installed. " "Install with: pip install openai"
                 )
 
             if self.config.provider == "azure":
                 from openai import AsyncAzureOpenAI
+
                 self._client = AsyncAzureOpenAI(
                     api_key=self.config.api_key,
                     azure_endpoint=self.config.base_url,
@@ -61,10 +63,7 @@ class OpenAIProvider(LLMProviderBase):
         return self._client
 
     async def complete(
-        self,
-        messages: list[Message],
-        tools: Optional[list[dict]] = None,
-        **kwargs
+        self, messages: list[Message], tools: Optional[list[dict]] = None, **kwargs
     ) -> LLMResponse:
         """
         Generate a completion using OpenAI API.
@@ -106,11 +105,7 @@ class OpenAIProvider(LLMProviderBase):
             self.logger.error("OpenAI API error: %s", e)
             raise
 
-    async def stream(
-        self,
-        messages: list[Message],
-        **kwargs
-    ) -> AsyncIterator[str]:
+    async def stream(self, messages: list[Message], **kwargs) -> AsyncIterator[str]:
         """
         Stream a completion from OpenAI.
 
@@ -144,10 +139,12 @@ class OpenAIProvider(LLMProviderBase):
         for tool in tools:
             if "type" not in tool:
                 # Wrap in function type if not already
-                formatted.append({
-                    "type": "function",
-                    "function": tool,
-                })
+                formatted.append(
+                    {
+                        "type": "function",
+                        "function": tool,
+                    }
+                )
             else:
                 formatted.append(tool)
         return formatted
@@ -164,11 +161,13 @@ class OpenAIProvider(LLMProviderBase):
         tool_calls = []
         if message.tool_calls:
             for tc in message.tool_calls:
-                tool_calls.append(ToolCall(
-                    id=tc.id,
-                    name=tc.function.name,
-                    arguments=tc.function.arguments,
-                ))
+                tool_calls.append(
+                    ToolCall(
+                        id=tc.id,
+                        name=tc.function.name,
+                        arguments=tc.function.arguments,
+                    )
+                )
 
         # Extract usage
         usage = {}

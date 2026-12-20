@@ -9,9 +9,9 @@ import re
 import time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .planner import SolvingStrategy, StrategyStep, StepType
+from .planner import SolvingStrategy, StepType, StrategyStep
 
 if TYPE_CHECKING:
     from .orchestrator import Challenge
@@ -21,6 +21,7 @@ logger = logging.getLogger("ctf-mcp.executor")
 
 class ExecutionStatus(Enum):
     """Status of strategy execution"""
+
     PENDING = "pending"
     RUNNING = "running"
     SUCCESS = "success"
@@ -33,6 +34,7 @@ class ExecutionStatus(Enum):
 @dataclass
 class StepResult:
     """Result of executing a single step"""
+
     step_index: int
     status: ExecutionStatus
     output: Any = None
@@ -54,6 +56,7 @@ class StepResult:
 @dataclass
 class ExecutionResult:
     """Result of executing a complete strategy"""
+
     strategy_name: str
     status: ExecutionStatus
     step_results: list[StepResult] = field(default_factory=list)
@@ -90,14 +93,14 @@ class StrategyExecutor:
 
     # Common flag patterns
     FLAG_PATTERNS = [
-        r'flag\{[^}]+\}',
-        r'FLAG\{[^}]+\}',
-        r'ctf\{[^}]+\}',
-        r'CTF\{[^}]+\}',
-        r'picoCTF\{[^}]+\}',
-        r'HTB\{[^}]+\}',
-        r'FLAG-[A-Za-z0-9-]+',
-        r'flag:[A-Za-z0-9+/=]+',
+        r"flag\{[^}]+\}",
+        r"FLAG\{[^}]+\}",
+        r"ctf\{[^}]+\}",
+        r"CTF\{[^}]+\}",
+        r"picoCTF\{[^}]+\}",
+        r"HTB\{[^}]+\}",
+        r"FLAG-[A-Za-z0-9-]+",
+        r"flag:[A-Za-z0-9+/=]+",
     ]
 
     def __init__(
@@ -170,18 +173,18 @@ class StrategyExecutor:
                 # Check dependencies
                 if not self._check_dependencies(step, step_results):
                     logger.debug("Skipping step %d due to failed dependencies", i)
-                    step_results.append(StepResult(
-                        step_index=i,
-                        status=ExecutionStatus.FAILED,
-                        error="Dependency not satisfied",
-                    ))
+                    step_results.append(
+                        StepResult(
+                            step_index=i,
+                            status=ExecutionStatus.FAILED,
+                            error="Dependency not satisfied",
+                        )
+                    )
                     continue
 
                 # Execute step with retry
                 step_timeout = min(step.timeout, timeout - elapsed)
-                result = await self._execute_step_with_retry(
-                    step, i, context, step_timeout
-                )
+                result = await self._execute_step_with_retry(step, i, context, step_timeout)
                 step_results.append(result)
 
                 # Update context with results
@@ -390,19 +393,19 @@ class StrategyExecutor:
         if challenge and challenge.files:
             for file_path in challenge.files:
                 try:
-                    with open(file_path, 'r', errors='ignore') as f:
+                    with open(file_path, "r", errors="ignore") as f:
                         content = f.read()
                     # Look for common patterns
                     analysis["file_content_preview"] = content[:1000]
 
                     # RSA parameters
-                    n_match = re.search(r'n\s*[=:]\s*(\d+)', content)
+                    n_match = re.search(r"n\s*[=:]\s*(\d+)", content)
                     if n_match:
                         analysis["n"] = n_match.group(1)
-                    e_match = re.search(r'e\s*[=:]\s*(\d+)', content)
+                    e_match = re.search(r"e\s*[=:]\s*(\d+)", content)
                     if e_match:
                         analysis["e"] = e_match.group(1)
-                    c_match = re.search(r'c\s*[=:]\s*(\d+)', content)
+                    c_match = re.search(r"c\s*[=:]\s*(\d+)", content)
                     if c_match:
                         analysis["c"] = c_match.group(1)
 
@@ -484,6 +487,7 @@ class StrategyExecutor:
 
         try:
             import httpx
+
             async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
                 if method == "POST":
                     resp = await client.post(url, data=data, headers=headers)
@@ -493,8 +497,8 @@ class StrategyExecutor:
                 return f"Status: {resp.status_code}\nHeaders: {dict(resp.headers)}\nBody:\n{body}"
         except ImportError:
             # Fallback to urllib
-            import urllib.request
             import urllib.error
+            import urllib.request
 
             def _sync_request():
                 req = urllib.request.Request(url, headers=headers or {})
@@ -559,8 +563,14 @@ class StrategyExecutor:
                     if banner:
                         output_parts.append(f"Banner: {banner.decode('utf-8', errors='replace')}")
                     if response:
-                        output_parts.append(f"Response: {response.decode('utf-8', errors='replace')}")
-                    return "\n".join(output_parts) if output_parts else "Connected but no data received"
+                        output_parts.append(
+                            f"Response: {response.decode('utf-8', errors='replace')}"
+                        )
+                    return (
+                        "\n".join(output_parts)
+                        if output_parts
+                        else "Connected but no data received"
+                    )
             except Exception as e:
                 return f"TCP connection failed: {e}"
 
@@ -623,7 +633,7 @@ class StrategyExecutor:
     ) -> bool:
         """Check if execution can continue after a step failure"""
         # Check if any remaining steps don't depend on failed step
-        for step in strategy.steps[failed_index + 1:]:
+        for step in strategy.steps[failed_index + 1 :]:
             if failed_index not in step.depends_on:
                 return True
         return False
@@ -632,6 +642,7 @@ class StrategyExecutor:
         """Get or import tools module"""
         if self._tools_module is None:
             from ctf_mcp import server
+
             self._tools_module = server
         return self._tools_module
 

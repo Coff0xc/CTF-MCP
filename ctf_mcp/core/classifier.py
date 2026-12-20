@@ -15,6 +15,7 @@ logger = logging.getLogger("ctf-mcp.classifier")
 
 class ChallengeType(Enum):
     """CTF challenge categories"""
+
     CRYPTO = "crypto"
     WEB = "web"
     PWN = "pwn"
@@ -38,6 +39,7 @@ class ClassificationResult:
         file_types: Detected file types
         indicators: Key indicators that led to classification
     """
+
     types: list[ChallengeType] = field(default_factory=list)
     confidence: dict[ChallengeType, float] = field(default_factory=dict)
     analysis: dict[str, Any] = field(default_factory=dict)
@@ -76,7 +78,6 @@ class ChallengeClassifier:
         ".pub": ChallengeType.CRYPTO,
         ".enc": ChallengeType.CRYPTO,
         ".crypt": ChallengeType.CRYPTO,
-
         # PWN/Reverse
         ".elf": ChallengeType.PWN,
         ".exe": ChallengeType.REVERSE,
@@ -84,14 +85,12 @@ class ChallengeClassifier:
         ".so": ChallengeType.PWN,
         ".o": ChallengeType.REVERSE,
         ".bin": ChallengeType.PWN,
-
         # Web
         ".php": ChallengeType.WEB,
         ".js": ChallengeType.WEB,
         ".html": ChallengeType.WEB,
         ".css": ChallengeType.WEB,
         ".sql": ChallengeType.WEB,
-
         # Forensics
         ".pcap": ChallengeType.FORENSICS,
         ".pcapng": ChallengeType.FORENSICS,
@@ -100,20 +99,17 @@ class ChallengeClassifier:
         ".img": ChallengeType.FORENSICS,
         ".dd": ChallengeType.FORENSICS,
         ".e01": ChallengeType.FORENSICS,
-
         # Images (could be forensics or misc)
         ".png": ChallengeType.FORENSICS,
         ".jpg": ChallengeType.FORENSICS,
         ".jpeg": ChallengeType.FORENSICS,
         ".gif": ChallengeType.FORENSICS,
         ".bmp": ChallengeType.FORENSICS,
-
         # Archives
         ".zip": ChallengeType.MISC,
         ".tar": ChallengeType.MISC,
         ".gz": ChallengeType.MISC,
         ".7z": ChallengeType.MISC,
-
         # Python (could be crypto or misc)
         ".py": ChallengeType.CRYPTO,
         ".sage": ChallengeType.CRYPTO,
@@ -121,103 +117,103 @@ class ChallengeClassifier:
 
     # Magic bytes signatures
     MAGIC_SIGNATURES = {
-        b'\x7fELF': ("ELF", ChallengeType.PWN),
-        b'MZ': ("PE/DOS", ChallengeType.REVERSE),
-        b'\x89PNG': ("PNG", ChallengeType.FORENSICS),
-        b'\xff\xd8\xff': ("JPEG", ChallengeType.FORENSICS),
-        b'GIF8': ("GIF", ChallengeType.FORENSICS),
-        b'PK\x03\x04': ("ZIP", ChallengeType.MISC),
-        b'\x1f\x8b': ("GZIP", ChallengeType.MISC),
-        b'Rar!': ("RAR", ChallengeType.MISC),
-        b'%PDF': ("PDF", ChallengeType.FORENSICS),
-        b'SQLite': ("SQLite", ChallengeType.FORENSICS),
-        b'\xd0\xcf\x11\xe0': ("OLE/MS Office", ChallengeType.FORENSICS),
-        b'\xca\xfe\xba\xbe': ("Mach-O", ChallengeType.REVERSE),
-        b'\xfe\xed\xfa\xce': ("Mach-O 32", ChallengeType.REVERSE),
-        b'\xfe\xed\xfa\xcf': ("Mach-O 64", ChallengeType.REVERSE),
+        b"\x7fELF": ("ELF", ChallengeType.PWN),
+        b"MZ": ("PE/DOS", ChallengeType.REVERSE),
+        b"\x89PNG": ("PNG", ChallengeType.FORENSICS),
+        b"\xff\xd8\xff": ("JPEG", ChallengeType.FORENSICS),
+        b"GIF8": ("GIF", ChallengeType.FORENSICS),
+        b"PK\x03\x04": ("ZIP", ChallengeType.MISC),
+        b"\x1f\x8b": ("GZIP", ChallengeType.MISC),
+        b"Rar!": ("RAR", ChallengeType.MISC),
+        b"%PDF": ("PDF", ChallengeType.FORENSICS),
+        b"SQLite": ("SQLite", ChallengeType.FORENSICS),
+        b"\xd0\xcf\x11\xe0": ("OLE/MS Office", ChallengeType.FORENSICS),
+        b"\xca\xfe\xba\xbe": ("Mach-O", ChallengeType.REVERSE),
+        b"\xfe\xed\xfa\xce": ("Mach-O 32", ChallengeType.REVERSE),
+        b"\xfe\xed\xfa\xcf": ("Mach-O 64", ChallengeType.REVERSE),
     }
 
     # Description keyword patterns
     KEYWORD_PATTERNS = {
         ChallengeType.CRYPTO: [
-            r'\b(rsa|aes|des|cipher|encrypt|decrypt|hash|md5|sha|xor|base64)\b',
-            r'\b(modulus|exponent|prime|factor|key|iv|nonce)\b',
-            r'\b(caesar|vigenere|substitution|transposition)\b',
-            r'\b(diffie|hellman|ecc|elliptic|curve)\b',
-            r'\b(ciphertext|plaintext|padding|oracle)\b',
+            r"\b(rsa|aes|des|cipher|encrypt|decrypt|hash|md5|sha|xor|base64)\b",
+            r"\b(modulus|exponent|prime|factor|key|iv|nonce)\b",
+            r"\b(caesar|vigenere|substitution|transposition)\b",
+            r"\b(diffie|hellman|ecc|elliptic|curve)\b",
+            r"\b(ciphertext|plaintext|padding|oracle)\b",
         ],
         ChallengeType.WEB: [
-            r'\b(sql|injection|xss|csrf|ssrf|lfi|rfi)\b',
-            r'\b(cookie|session|jwt|token|auth)\b',
-            r'\b(http|https|url|web|api|rest|graphql)\b',
-            r'\b(php|javascript|node|flask|django)\b',
-            r'\b(login|admin|upload|download)\b',
-            r'\b(ssti|template|serializ|deserializ)\b',
+            r"\b(sql|injection|xss|csrf|ssrf|lfi|rfi)\b",
+            r"\b(cookie|session|jwt|token|auth)\b",
+            r"\b(http|https|url|web|api|rest|graphql)\b",
+            r"\b(php|javascript|node|flask|django)\b",
+            r"\b(login|admin|upload|download)\b",
+            r"\b(ssti|template|serializ|deserializ)\b",
         ],
         ChallengeType.PWN: [
-            r'\b(buffer|overflow|bof|stack|heap)\b',
-            r'\b(rop|ret2|gadget|shellcode)\b',
-            r'\b(format|string|printf|scanf)\b',
-            r'\b(libc|got|plt|canary|aslr|pie|nx)\b',
-            r'\b(exploit|pwn|binary|elf)\b',
-            r'\b(tcache|fastbin|unsorted|malloc|free)\b',
+            r"\b(buffer|overflow|bof|stack|heap)\b",
+            r"\b(rop|ret2|gadget|shellcode)\b",
+            r"\b(format|string|printf|scanf)\b",
+            r"\b(libc|got|plt|canary|aslr|pie|nx)\b",
+            r"\b(exploit|pwn|binary|elf)\b",
+            r"\b(tcache|fastbin|unsorted|malloc|free)\b",
         ],
         ChallengeType.REVERSE: [
-            r'\b(reverse|disassembl|decompil|debug)\b',
-            r'\b(assembly|asm|ida|ghidra|radare)\b',
-            r'\b(obfuscat|pack|unpack|upx)\b',
-            r'\b(keygen|crack|license|serial)\b',
-            r'\b(android|apk|ios|mobile)\b',
+            r"\b(reverse|disassembl|decompil|debug)\b",
+            r"\b(assembly|asm|ida|ghidra|radare)\b",
+            r"\b(obfuscat|pack|unpack|upx)\b",
+            r"\b(keygen|crack|license|serial)\b",
+            r"\b(android|apk|ios|mobile)\b",
         ],
         ChallengeType.FORENSICS: [
-            r'\b(forensic|memory|disk|image)\b',
-            r'\b(pcap|wireshark|network|packet)\b',
-            r'\b(steganography|stego|hidden|lsb)\b',
-            r'\b(exif|metadata|carv|recover)\b',
-            r'\b(volatility|autopsy|sleuth)\b',
-            r'\b(file|system|deleted|artifact)\b',
+            r"\b(forensic|memory|disk|image)\b",
+            r"\b(pcap|wireshark|network|packet)\b",
+            r"\b(steganography|stego|hidden|lsb)\b",
+            r"\b(exif|metadata|carv|recover)\b",
+            r"\b(volatility|autopsy|sleuth)\b",
+            r"\b(file|system|deleted|artifact)\b",
         ],
         ChallengeType.MISC: [
-            r'\b(misc|trivia|programming|code)\b',
-            r'\b(ppc|coding|algorithm)\b',
-            r'\b(qr|barcode|morse|braille)\b',
-            r'\b(escape|jail|sandbox)\b',
+            r"\b(misc|trivia|programming|code)\b",
+            r"\b(ppc|coding|algorithm)\b",
+            r"\b(qr|barcode|morse|braille)\b",
+            r"\b(escape|jail|sandbox)\b",
         ],
         ChallengeType.OSINT: [
-            r'\b(osint|geolocation|social|recon)\b',
-            r'\b(google|search|dork|metadata)\b',
+            r"\b(osint|geolocation|social|recon)\b",
+            r"\b(google|search|dork|metadata)\b",
         ],
         ChallengeType.BLOCKCHAIN: [
-            r'\b(blockchain|ethereum|solidity|smart\s*contract)\b',
-            r'\b(web3|defi|nft|token|wallet)\b',
+            r"\b(blockchain|ethereum|solidity|smart\s*contract)\b",
+            r"\b(web3|defi|nft|token|wallet)\b",
         ],
     }
 
     # Content patterns for file analysis
     CONTENT_PATTERNS = {
         ChallengeType.CRYPTO: [
-            rb'-----BEGIN.*KEY-----',
-            rb'-----BEGIN.*CERTIFICATE-----',
-            rb'n\s*=\s*\d{10,}',  # Large numbers (RSA n)
-            rb'e\s*=\s*\d+',
-            rb'p\s*=\s*\d{10,}',
-            rb'c\s*=\s*\d{10,}',
+            rb"-----BEGIN.*KEY-----",
+            rb"-----BEGIN.*CERTIFICATE-----",
+            rb"n\s*=\s*\d{10,}",  # Large numbers (RSA n)
+            rb"e\s*=\s*\d+",
+            rb"p\s*=\s*\d{10,}",
+            rb"c\s*=\s*\d{10,}",
         ],
         ChallengeType.WEB: [
-            rb'<\?php',
-            rb'SELECT.*FROM',
-            rb'INSERT.*INTO',
-            rb'document\.cookie',
-            rb'eval\s*\(',
-            rb'exec\s*\(',
+            rb"<\?php",
+            rb"SELECT.*FROM",
+            rb"INSERT.*INTO",
+            rb"document\.cookie",
+            rb"eval\s*\(",
+            rb"exec\s*\(",
         ],
         ChallengeType.PWN: [
-            rb'gets\s*\(',
-            rb'strcpy\s*\(',
-            rb'sprintf\s*\(',
-            rb'system\s*\(',
-            rb'execve\s*\(',
-            rb'/bin/sh',
+            rb"gets\s*\(",
+            rb"strcpy\s*\(",
+            rb"sprintf\s*\(",
+            rb"system\s*\(",
+            rb"execve\s*\(",
+            rb"/bin/sh",
         ],
     }
 
@@ -259,7 +255,7 @@ class ChallengeClassifier:
 
         # Remote endpoint suggests web or pwn
         if remote:
-            if any(proto in remote.lower() for proto in ['http://', 'https://']):
+            if any(proto in remote.lower() for proto in ["http://", "https://"]):
                 scores[ChallengeType.WEB] += 3.0
                 indicators.append("HTTP(S) remote endpoint")
             else:
@@ -293,9 +289,7 @@ class ChallengeClassifier:
 
         # Sort types by score
         sorted_types = sorted(
-            [(t, s) for t, s in scores.items() if s > 0],
-            key=lambda x: x[1],
-            reverse=True
+            [(t, s) for t, s in scores.items() if s > 0], key=lambda x: x[1], reverse=True
         )
 
         types = [t for t, s in sorted_types]
@@ -371,7 +365,7 @@ class ChallengeClassifier:
 
         # Check magic bytes
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 header = f.read(32)
 
             for magic, (type_name, ctype) in self.MAGIC_SIGNATURES.items():
@@ -406,7 +400,7 @@ class ChallengeClassifier:
         scores: dict[ChallengeType, float] = {}
 
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 # Read first 64KB
                 content = f.read(65536)
 

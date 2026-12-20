@@ -5,10 +5,10 @@ Interface for nmap network scanning tool
 
 import re
 import tempfile
-from typing import Any, Optional
+from typing import Optional
 
-from .base import ToolAdapter, AdapterResult
 from ..utils.security import InputValidator, SecurityError, safe_xml_parse
+from .base import AdapterResult, ToolAdapter
 
 
 class NmapAdapter(ToolAdapter):
@@ -41,17 +41,13 @@ class NmapAdapter(ToolAdapter):
     def _get_version(self) -> Optional[str]:
         result = self._run_command([self.tool_name, "--version"], timeout=10)
         if result.success:
-            match = re.search(r'Nmap version (\d+\.\d+)', result.output)
+            match = re.search(r"Nmap version (\d+\.\d+)", result.output)
             if match:
                 return match.group(1)
         return None
 
     def scan_ports(
-        self,
-        target: str,
-        ports: str = "1-1000",
-        scan_type: str = "syn",
-        timeout: int = 300
+        self, target: str, ports: str = "1-1000", scan_type: str = "syn", timeout: int = 300
     ) -> AdapterResult:
         """
         Scan ports on target.
@@ -88,7 +84,8 @@ class NmapAdapter(ToolAdapter):
         args = [
             self.tool_name,
             flag,
-            "-p", ports,
+            "-p",
+            ports,
             "-T4",  # Aggressive timing
             "--open",  # Only show open ports
             target,
@@ -100,14 +97,16 @@ class NmapAdapter(ToolAdapter):
             # Parse open ports
             open_ports = []
 
-            for line in result.output.split('\n'):
-                match = re.match(r'(\d+)/(\w+)\s+open\s+(\S+)', line)
+            for line in result.output.split("\n"):
+                match = re.match(r"(\d+)/(\w+)\s+open\s+(\S+)", line)
                 if match:
-                    open_ports.append({
-                        "port": int(match.group(1)),
-                        "protocol": match.group(2),
-                        "service": match.group(3),
-                    })
+                    open_ports.append(
+                        {
+                            "port": int(match.group(1)),
+                            "protocol": match.group(2),
+                            "service": match.group(3),
+                        }
+                    )
 
             result.data = {
                 "target": target,
@@ -119,10 +118,7 @@ class NmapAdapter(ToolAdapter):
         return result
 
     def service_scan(
-        self,
-        target: str,
-        ports: Optional[str] = None,
-        timeout: int = 300
+        self, target: str, ports: Optional[str] = None, timeout: int = 300
     ) -> AdapterResult:
         """
         Detect services and versions on target.
@@ -162,15 +158,17 @@ class NmapAdapter(ToolAdapter):
         if result.success:
             services = []
 
-            for line in result.output.split('\n'):
-                match = re.match(r'(\d+)/(\w+)\s+open\s+(\S+)\s*(.*)', line)
+            for line in result.output.split("\n"):
+                match = re.match(r"(\d+)/(\w+)\s+open\s+(\S+)\s*(.*)", line)
                 if match:
-                    services.append({
-                        "port": int(match.group(1)),
-                        "protocol": match.group(2),
-                        "service": match.group(3),
-                        "version": match.group(4).strip() if match.group(4) else None,
-                    })
+                    services.append(
+                        {
+                            "port": int(match.group(1)),
+                            "protocol": match.group(2),
+                            "service": match.group(3),
+                            "version": match.group(4).strip() if match.group(4) else None,
+                        }
+                    )
 
             result.data = {
                 "target": target,
@@ -211,7 +209,7 @@ class NmapAdapter(ToolAdapter):
         if result.success:
             os_matches = []
 
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 if "OS:" in line or "Running:" in line:
                     os_matches.append(line.strip())
 
@@ -223,10 +221,7 @@ class NmapAdapter(ToolAdapter):
         return result
 
     def vuln_scan(
-        self,
-        target: str,
-        ports: Optional[str] = None,
-        timeout: int = 600
+        self, target: str, ports: Optional[str] = None, timeout: int = 600
     ) -> AdapterResult:
         """
         Scan for vulnerabilities using NSE scripts.
@@ -252,7 +247,8 @@ class NmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "--script", "vuln",
+            "--script",
+            "vuln",
             "-T4",
             target,
         ]
@@ -267,7 +263,7 @@ class NmapAdapter(ToolAdapter):
 
             # Parse NSE output for vulnerabilities
             current_vuln = None
-            for line in result.output.split('\n'):
+            for line in result.output.split("\n"):
                 if "VULNERABLE" in line:
                     if current_vuln:
                         vulnerabilities.append(current_vuln)
@@ -320,14 +316,16 @@ class NmapAdapter(ToolAdapter):
         if result.success:
             open_ports = []
 
-            for line in result.output.split('\n'):
-                match = re.match(r'(\d+)/(\w+)\s+open\s+(\S+)', line)
+            for line in result.output.split("\n"):
+                match = re.match(r"(\d+)/(\w+)\s+open\s+(\S+)", line)
                 if match:
-                    open_ports.append({
-                        "port": int(match.group(1)),
-                        "protocol": match.group(2),
-                        "service": match.group(3),
-                    })
+                    open_ports.append(
+                        {
+                            "port": int(match.group(1)),
+                            "protocol": match.group(2),
+                            "service": match.group(3),
+                        }
+                    )
 
             result.data = {
                 "target": target,
@@ -343,7 +341,7 @@ class NmapAdapter(ToolAdapter):
         scripts: str,
         ports: Optional[str] = None,
         script_args: Optional[str] = None,
-        timeout: int = 300
+        timeout: int = 300,
     ) -> AdapterResult:
         """
         Run specific NSE scripts.
@@ -368,7 +366,7 @@ class NmapAdapter(ToolAdapter):
                 ports = InputValidator.validate_port_spec(ports)
             # script_args validation - only allow safe characters
             if script_args:
-                if not re.match(r'^[\w\-.,=:/@]+$', script_args):
+                if not re.match(r"^[\w\-.,=:/@]+$", script_args):
                     raise SecurityError(f"Invalid script arguments: {script_args}")
         except SecurityError as e:
             result.error = str(e)
@@ -376,7 +374,8 @@ class NmapAdapter(ToolAdapter):
 
         args = [
             self.tool_name,
-            "--script", scripts,
+            "--script",
+            scripts,
             "-T4",
             target,
         ]
@@ -398,10 +397,7 @@ class NmapAdapter(ToolAdapter):
         return result
 
     def scan_to_xml(
-        self,
-        target: str,
-        ports: Optional[str] = None,
-        timeout: int = 300
+        self, target: str, ports: Optional[str] = None, timeout: int = 300
     ) -> AdapterResult:
         """
         Scan and return XML output for parsing.
@@ -425,14 +421,15 @@ class NmapAdapter(ToolAdapter):
             result.error = str(e)
             return result
 
-        output_file = tempfile.NamedTemporaryFile(suffix='.xml', delete=False)
+        output_file = tempfile.NamedTemporaryFile(suffix=".xml", delete=False)
         output_file.close()
 
         args = [
             self.tool_name,
             "-sV",
             "-T4",
-            "-oX", output_file.name,
+            "-oX",
+            output_file.name,
             target,
         ]
 
@@ -449,33 +446,35 @@ class NmapAdapter(ToolAdapter):
 
                 # Parse XML
                 hosts = []
-                for host in root.findall('host'):
+                for host in root.findall("host"):
                     host_data = {
                         "addresses": [],
                         "ports": [],
                         "os": None,
                     }
 
-                    for addr in host.findall('address'):
-                        host_data["addresses"].append({
-                            "addr": addr.get('addr'),
-                            "type": addr.get('addrtype'),
-                        })
+                    for addr in host.findall("address"):
+                        host_data["addresses"].append(
+                            {
+                                "addr": addr.get("addr"),
+                                "type": addr.get("addrtype"),
+                            }
+                        )
 
-                    for port in host.findall('.//port'):
+                    for port in host.findall(".//port"):
                         port_data = {
-                            "port": int(port.get('portid')),
-                            "protocol": port.get('protocol'),
+                            "port": int(port.get("portid")),
+                            "protocol": port.get("protocol"),
                         }
-                        state = port.find('state')
+                        state = port.find("state")
                         if state is not None:
-                            port_data["state"] = state.get('state')
+                            port_data["state"] = state.get("state")
 
-                        service = port.find('service')
+                        service = port.find("service")
                         if service is not None:
-                            port_data["service"] = service.get('name')
-                            port_data["product"] = service.get('product')
-                            port_data["version"] = service.get('version')
+                            port_data["service"] = service.get("name")
+                            port_data["product"] = service.get("product")
+                            port_data["version"] = service.get("version")
 
                         host_data["ports"].append(port_data)
 

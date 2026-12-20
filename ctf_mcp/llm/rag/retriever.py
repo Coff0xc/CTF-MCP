@@ -6,7 +6,10 @@ RAG retriever that connects to the CTF-MCP KnowledgeBase for relevant solving pa
 
 import logging
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from ...core.knowledge import KnowledgeBase
 
 logger = logging.getLogger("ctf-mcp.llm.rag.retriever")
 
@@ -14,6 +17,7 @@ logger = logging.getLogger("ctf-mcp.llm.rag.retriever")
 @dataclass
 class RetrievedPattern:
     """A pattern retrieved from the knowledge base"""
+
     name: str
     category: str
     description: str
@@ -57,6 +61,7 @@ class KnowledgeRetriever:
         if self._kb is None:
             try:
                 from ctf_mcp.core.knowledge import KnowledgeBase
+
                 self._kb = KnowledgeBase()
                 self._kb.load_builtin_patterns()
             except ImportError:
@@ -99,24 +104,28 @@ class KnowledgeRetriever:
         patterns = []
         for result in results:
             if isinstance(result, dict):
-                patterns.append(RetrievedPattern(
-                    name=result.get("name", "Unknown"),
-                    category=result.get("category", "misc"),
-                    description=result.get("description", ""),
-                    techniques=result.get("techniques", []),
-                    tools=result.get("tools", []),
-                    score=result.get("score", 1.0),
-                ))
+                patterns.append(
+                    RetrievedPattern(
+                        name=result.get("name", "Unknown"),
+                        category=result.get("category", "misc"),
+                        description=result.get("description", ""),
+                        techniques=result.get("techniques", []),
+                        tools=result.get("tools", []),
+                        score=result.get("score", 1.0),
+                    )
+                )
             elif hasattr(result, "to_dict"):
                 d = result.to_dict()
-                patterns.append(RetrievedPattern(
-                    name=d.get("name", "Unknown"),
-                    category=d.get("category", "misc"),
-                    description=d.get("description", ""),
-                    techniques=d.get("techniques", []),
-                    tools=d.get("tools", []),
-                    score=d.get("score", 1.0),
-                ))
+                patterns.append(
+                    RetrievedPattern(
+                        name=d.get("name", "Unknown"),
+                        category=d.get("category", "misc"),
+                        description=d.get("description", ""),
+                        techniques=d.get("techniques", []),
+                        tools=d.get("tools", []),
+                        score=d.get("score", 1.0),
+                    )
+                )
 
         return patterns[:top_k]
 

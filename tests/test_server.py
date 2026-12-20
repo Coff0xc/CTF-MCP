@@ -102,7 +102,7 @@ class TestToolListing:
         first_tool = tools[0]
         assert hasattr(first_tool, 'name')
         assert hasattr(first_tool, 'description')
-        assert hasattr(first_tool, 'inputSchema')
+        assert hasattr(first_tool, 'input_schema')
 
     @pytest.mark.asyncio
     async def test_list_tools_includes_all_categories(self):

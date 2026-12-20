@@ -10,16 +10,17 @@ import re
 import time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 
 from ..config import LLMConfig, get_llm_config
-from ..providers.base import LLMProviderBase, LLMResponse, Message
+from ..providers.base import LLMProviderBase, Message
 
 logger = logging.getLogger("ctf-mcp.llm.agent.react")
 
 
 class AgentState(Enum):
     """Agent execution state"""
+
     IDLE = "idle"
     THINKING = "thinking"
     ACTING = "acting"
@@ -31,6 +32,7 @@ class AgentState(Enum):
 @dataclass
 class AgentStep:
     """A single step in the agent's execution"""
+
     iteration: int
     thought: str = ""
     action: Optional[str] = None
@@ -54,6 +56,7 @@ class AgentStep:
 @dataclass
 class AgentResult:
     """Result of agent execution"""
+
     success: bool
     answer: Optional[str] = None
     flag: Optional[str] = None
@@ -96,7 +99,7 @@ class ReActAgent:
         Final Answer: <the answer/flag>
     """
 
-    SYSTEM_PROMPT = '''You are an expert CTF (Capture The Flag) challenge solver.
+    SYSTEM_PROMPT = """You are an expert CTF (Capture The Flag) challenge solver.
 Your goal is to analyze challenges and find the flag.
 
 You have access to various CTF tools for cryptography, web exploitation, binary analysis, and more.
@@ -125,10 +128,12 @@ Available tools:
 
 Challenge context:
 {challenge_context}
-'''
+"""
 
     # Regex patterns for parsing agent output
-    THOUGHT_PATTERN = re.compile(r"Thought:\s*(.+?)(?=Action:|Final Answer:|$)", re.DOTALL | re.IGNORECASE)
+    THOUGHT_PATTERN = re.compile(
+        r"Thought:\s*(.+?)(?=Action:|Final Answer:|$)", re.DOTALL | re.IGNORECASE
+    )
     ACTION_PATTERN = re.compile(r"Action:\s*(\w+)", re.IGNORECASE)
     ACTION_INPUT_PATTERN = re.compile(r"Action Input:\s*({.+?}|\{[\s\S]*?\})", re.IGNORECASE)
     FINAL_ANSWER_PATTERN = re.compile(r"Final Answer:\s*(.+?)$", re.DOTALL | re.IGNORECASE)
@@ -158,7 +163,7 @@ Challenge context:
     def _get_provider(self) -> LLMProviderBase:
         """Get LLM provider (lazy initialization)"""
         if self._provider is None:
-            from ..providers import OpenAIProvider, AnthropicProvider, OllamaProvider
+            from ..providers import AnthropicProvider, OllamaProvider, OpenAIProvider
 
             provider_map = {
                 "openai": OpenAIProvider,
@@ -224,7 +229,9 @@ Challenge context:
 
         # Initialize conversation
         self._conversation = [Message.system(system_prompt)]
-        self._conversation.append(Message.user("Please solve this CTF challenge and find the flag."))
+        self._conversation.append(
+            Message.user("Please solve this CTF challenge and find the flag.")
+        )
 
         steps = []
         start_time = time.time()
@@ -299,14 +306,16 @@ Challenge context:
                             result = self.tools[step.action](**action_input)
                             # Handle async tools
                             if hasattr(result, "__await__"):
-                                import asyncio
+
                                 result = await result
                             step.observation = str(result)
                         except Exception as e:
                             step.observation = f"Error executing {step.action}: {e}"
                             step.error = str(e)
                     else:
-                        step.observation = f"Unknown tool: {step.action}. Available: {list(self.tools.keys())}"
+                        step.observation = (
+                            f"Unknown tool: {step.action}. Available: {list(self.tools.keys())}"
+                        )
 
                     # Add assistant message and observation to conversation
                     self._conversation.append(Message.assistant(output))
@@ -316,10 +325,12 @@ Challenge context:
                     # No action found, prompt to continue
                     step.error = "No action found in response"
                     self._conversation.append(Message.assistant(output))
-                    self._conversation.append(Message.user(
-                        "Please continue with the next step. "
-                        "Use the format: Thought: ...\nAction: ...\nAction Input: {...}"
-                    ))
+                    self._conversation.append(
+                        Message.user(
+                            "Please continue with the next step. "
+                            "Use the format: Thought: ...\nAction: ...\nAction Input: {...}"
+                        )
+                    )
 
             except Exception as e:
                 logger.error("Agent error at iteration %d: %s", iteration, e)

@@ -6,9 +6,9 @@ Specialized engine for cryptography challenges
 import base64
 import re
 import time
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
@@ -28,17 +28,17 @@ class CryptoEngine(SolvingEngine):
 
     # Patterns for crypto detection
     RSA_PATTERNS = [
-        r'n\s*[=:]\s*(\d{10,})',
-        r'e\s*[=:]\s*(\d+)',
-        r'c\s*[=:]\s*(\d{10,})',
-        r'p\s*[=:]\s*(\d{10,})',
-        r'q\s*[=:]\s*(\d{10,})',
-        r'd\s*[=:]\s*(\d{10,})',
+        r"n\s*[=:]\s*(\d{10,})",
+        r"e\s*[=:]\s*(\d+)",
+        r"c\s*[=:]\s*(\d{10,})",
+        r"p\s*[=:]\s*(\d{10,})",
+        r"q\s*[=:]\s*(\d{10,})",
+        r"d\s*[=:]\s*(\d{10,})",
     ]
 
-    BASE64_PATTERN = r'^[A-Za-z0-9+/]+={0,2}$'
-    HEX_PATTERN = r'^[0-9a-fA-F]+$'
-    BINARY_PATTERN = r'^[01\s]+$'
+    BASE64_PATTERN = r"^[A-Za-z0-9+/]+={0,2}$"
+    HEX_PATTERN = r"^[0-9a-fA-F]+$"
+    BINARY_PATTERN = r"^[01\s]+$"
 
     @property
     def name(self) -> str:
@@ -162,9 +162,22 @@ class CryptoEngine(SolvingEngine):
 
         # Keyword matching
         crypto_keywords = [
-            'encrypt', 'decrypt', 'cipher', 'rsa', 'aes', 'des',
-            'hash', 'md5', 'sha', 'base64', 'xor', 'key',
-            'caesar', 'vigenere', 'substitution', 'modulus',
+            "encrypt",
+            "decrypt",
+            "cipher",
+            "rsa",
+            "aes",
+            "des",
+            "hash",
+            "md5",
+            "sha",
+            "base64",
+            "xor",
+            "key",
+            "caesar",
+            "vigenere",
+            "substitution",
+            "modulus",
         ]
 
         for keyword in crypto_keywords:
@@ -188,30 +201,30 @@ class CryptoEngine(SolvingEngine):
         for pattern in self.RSA_PATTERNS:
             match = re.search(pattern, content)
             if match:
-                param_name = pattern.split('\\')[0].strip()
+                param_name = pattern.split("\\")[0].strip()
                 try:
                     params[param_name] = int(match.group(1))
                 except (ValueError, IndexError):
                     pass
 
         # Also try direct extraction
-        n_match = re.search(r'n\s*[=:]\s*(\d+)', content)
-        e_match = re.search(r'e\s*[=:]\s*(\d+)', content)
-        c_match = re.search(r'c\s*[=:]\s*(\d+)', content)
+        n_match = re.search(r"n\s*[=:]\s*(\d+)", content)
+        e_match = re.search(r"e\s*[=:]\s*(\d+)", content)
+        c_match = re.search(r"c\s*[=:]\s*(\d+)", content)
 
         if n_match:
-            params['n'] = int(n_match.group(1))
+            params["n"] = int(n_match.group(1))
         if e_match:
-            params['e'] = int(e_match.group(1))
+            params["e"] = int(e_match.group(1))
         if c_match:
-            params['c'] = int(c_match.group(1))
+            params["c"] = int(c_match.group(1))
 
         return params if params else None
 
     def _detect_encoding(self, content: str) -> Optional[str]:
         """Detect encoding type"""
         # Clean content
-        clean = content.strip().replace('\n', '').replace(' ', '')
+        clean = content.strip().replace("\n", "").replace(" ", "")
 
         # Check base64
         if re.match(self.BASE64_PATTERN, clean) and len(clean) > 10:
@@ -241,10 +254,10 @@ class CryptoEngine(SolvingEngine):
         """Detect hash type"""
         # Common hash patterns
         patterns = {
-            'md5': r'\b[a-fA-F0-9]{32}\b',
-            'sha1': r'\b[a-fA-F0-9]{40}\b',
-            'sha256': r'\b[a-fA-F0-9]{64}\b',
-            'sha512': r'\b[a-fA-F0-9]{128}\b',
+            "md5": r"\b[a-fA-F0-9]{32}\b",
+            "sha1": r"\b[a-fA-F0-9]{40}\b",
+            "sha256": r"\b[a-fA-F0-9]{64}\b",
+            "sha512": r"\b[a-fA-F0-9]{128}\b",
         }
 
         for hash_type, pattern in patterns.items():
@@ -256,7 +269,7 @@ class CryptoEngine(SolvingEngine):
     def _looks_like_classical_cipher(self, content: str) -> bool:
         """Check if content looks like a classical cipher"""
         # Extract only alphabetic content
-        alpha_only = re.sub(r'[^a-zA-Z]', '', content)
+        alpha_only = re.sub(r"[^a-zA-Z]", "", content)
 
         if len(alpha_only) < 20:
             return False
@@ -288,16 +301,14 @@ class CryptoEngine(SolvingEngine):
     def _is_printable(self, data: bytes) -> bool:
         """Check if bytes are mostly printable"""
         try:
-            text = data.decode('utf-8', errors='strict')
-            printable = sum(1 for c in text if c.isprintable() or c in '\n\r\t')
+            text = data.decode("utf-8", errors="strict")
+            printable = sum(1 for c in text if c.isprintable() or c in "\n\r\t")
             return printable / len(text) > 0.8 if text else False
         except (UnicodeDecodeError, ZeroDivisionError):
             return False
 
     def _try_decode_chain(self, content: str, result: EngineResult) -> Optional[str]:
         """Try to decode through various encoding chains"""
-        tools = self._get_tools()["crypto"]
-
         # Find potential encoded strings
         encoded_strings = self._extract_encoded_strings(content)
 
@@ -310,7 +321,7 @@ class CryptoEngine(SolvingEngine):
 
                 # Try base64
                 try:
-                    attempt = base64.b64decode(decoded).decode('utf-8', errors='ignore')
+                    attempt = base64.b64decode(decoded).decode("utf-8", errors="ignore")
                     if self._is_printable(attempt.encode()):
                         decoded = attempt
                         result.add_step(f"Base64 decoded: {decoded[:50]}...")
@@ -320,9 +331,9 @@ class CryptoEngine(SolvingEngine):
 
                 # Try hex
                 try:
-                    clean = decoded.replace(' ', '').replace('0x', '')
-                    if re.match(r'^[0-9a-fA-F]+$', clean) and len(clean) % 2 == 0:
-                        attempt = bytes.fromhex(clean).decode('utf-8', errors='ignore')
+                    clean = decoded.replace(" ", "").replace("0x", "")
+                    if re.match(r"^[0-9a-fA-F]+$", clean) and len(clean) % 2 == 0:
+                        attempt = bytes.fromhex(clean).decode("utf-8", errors="ignore")
                         if self._is_printable(attempt.encode()):
                             decoded = attempt
                             result.add_step(f"Hex decoded: {decoded[:50]}...")
@@ -348,11 +359,11 @@ class CryptoEngine(SolvingEngine):
         strings = []
 
         # Base64-like strings
-        b64_matches = re.findall(r'[A-Za-z0-9+/]{20,}={0,2}', content)
+        b64_matches = re.findall(r"[A-Za-z0-9+/]{20,}={0,2}", content)
         strings.extend(b64_matches)
 
         # Hex strings
-        hex_matches = re.findall(r'(?:0x)?[0-9a-fA-F]{20,}', content)
+        hex_matches = re.findall(r"(?:0x)?[0-9a-fA-F]{20,}", content)
         strings.extend(hex_matches)
 
         # The whole content if it looks encoded
@@ -366,9 +377,9 @@ class CryptoEngine(SolvingEngine):
         """Try various RSA attacks"""
         tools = self._get_tools()["crypto"]
 
-        n = params.get('n')
-        e = params.get('e', 65537)
-        c = params.get('c')
+        n = params.get("n")
+        e = params.get("e", 65537)
+        c = params.get("c")
 
         if not n or not c:
             return None
@@ -381,8 +392,8 @@ class CryptoEngine(SolvingEngine):
             result.add_step(f"Factorization result: {factor_result[:100]}...")
 
             # Extract p and q from result
-            p_match = re.search(r'p\s*=\s*(\d+)', factor_result)
-            q_match = re.search(r'q\s*=\s*(\d+)', factor_result)
+            p_match = re.search(r"p\s*=\s*(\d+)", factor_result)
+            q_match = re.search(r"q\s*=\s*(\d+)", factor_result)
 
             if p_match and q_match:
                 p = int(p_match.group(1))
@@ -404,7 +415,7 @@ class CryptoEngine(SolvingEngine):
         tools = self._get_tools()["crypto"]
 
         # Extract potential ciphertext
-        ciphertext = re.sub(r'[^a-zA-Z]', '', content)
+        ciphertext = re.sub(r"[^a-zA-Z]", "", content)
         if len(ciphertext) < 10:
             return None
 
@@ -416,7 +427,7 @@ class CryptoEngine(SolvingEngine):
             result.add_step("Caesar bruteforce completed")
 
             # Check all shifts for flag
-            for line in caesar_result.split('\n'):
+            for line in caesar_result.split("\n"):
                 flags = self.find_flags(line)
                 if flags:
                     result.data = line

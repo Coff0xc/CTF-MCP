@@ -7,12 +7,14 @@ import base64
 import string
 import struct
 
-from ..utils.security import dangerous_operation, RiskLevel
-from ..utils.helpers import hex_to_bytes as _hex_to_bytes, clean_hex
+from ..utils.helpers import clean_hex
+from ..utils.helpers import hex_to_bytes as _hex_to_bytes
+from ..utils.security import RiskLevel, dangerous_operation
 
 # Try to import capstone for disassembly
 try:
-    from capstone import Cs, CS_ARCH_X86, CS_MODE_32, CS_MODE_64, CS_ARCH_ARM, CS_MODE_ARM
+    from capstone import CS_ARCH_ARM, CS_ARCH_X86, CS_MODE_32, CS_MODE_64, CS_MODE_ARM, Cs
+
     CAPSTONE_AVAILABLE = True
 except ImportError:
     CAPSTONE_AVAILABLE = False
@@ -67,16 +69,16 @@ class ReverseTools:
         if len(result) == 2:
             result.append("(no valid instructions found)")
 
-        return '\n'.join(result)
+        return "\n".join(result)
 
     @dangerous_operation(
         risk_level=RiskLevel.MEDIUM,
-        description="Generates executable machine code that could be used for exploitation"
+        description="Generates executable machine code that could be used for exploitation",
     )
     def asm(self, instructions: str, arch: str = "x64") -> str:
         """Assemble instructions to machine code (using keystone if available)"""
         try:
-            from keystone import Ks, KS_ARCH_X86, KS_MODE_32, KS_MODE_64
+            from keystone import KS_ARCH_X86, KS_MODE_32, KS_MODE_64, Ks
 
             arch_map = {
                 "x86": (KS_ARCH_X86, KS_MODE_32),
@@ -98,7 +100,7 @@ class ReverseTools:
             c_string = "".join(f"\\\\x{b:02x}" for b in encoding)
             result.append(f"C string: {c_string}")
 
-            return '\n'.join(result)
+            return "\n".join(result)
 
         except ImportError:
             # Provide common instruction encodings
@@ -144,21 +146,20 @@ class ReverseTools:
                         result.append("")
                         result.append(f"Your instruction: {encoding}")
                         c_string = "".join(
-                            f"\\\\x{encoding[i:i+2]}"
-                            for i in range(0, len(encoding), 2)
+                            f"\\\\x{encoding[i:i+2]}" for i in range(0, len(encoding), 2)
                         )
                         result.append(f"C string: {c_string}")
 
-            return '\n'.join(result)
+            return "\n".join(result)
 
     # === ELF Parsing ===
 
     def elf_info(self, file_path: str) -> str:
         """Parse ELF file header information"""
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 magic = f.read(4)
-                if magic != b'\x7fELF':
+                if magic != b"\x7fELF":
                     return "Not a valid ELF file"
 
                 result = ["ELF File Information:", "-" * 50]
@@ -185,12 +186,12 @@ class ReverseTools:
                 f.read(8)
 
                 # Type
-                e_type = struct.unpack('<H', f.read(2))[0]
+                e_type = struct.unpack("<H", f.read(2))[0]
                 type_map = {1: "Relocatable", 2: "Executable", 3: "Shared object", 4: "Core"}
                 result.append(f"Type: {type_map.get(e_type, f'Unknown ({e_type})')}")
 
                 # Machine
-                e_machine = struct.unpack('<H', f.read(2))[0]
+                e_machine = struct.unpack("<H", f.read(2))[0]
                 machine_map = {3: "x86", 62: "x86-64", 40: "ARM", 183: "AArch64"}
                 result.append(f"Machine: {machine_map.get(e_machine, f'Unknown ({e_machine})')}")
 
@@ -199,9 +200,9 @@ class ReverseTools:
 
                 # Entry point
                 if ei_class == 2:  # 64-bit
-                    e_entry = struct.unpack('<Q', f.read(8))[0]
+                    e_entry = struct.unpack("<Q", f.read(8))[0]
                 else:  # 32-bit
-                    e_entry = struct.unpack('<I', f.read(4))[0]
+                    e_entry = struct.unpack("<I", f.read(4))[0]
                 result.append(f"Entry point: {hex(e_entry)}")
 
                 # Security features (basic checks)
@@ -209,7 +210,7 @@ class ReverseTools:
                 result.append("Security Analysis:")
                 result.append("  Run 'checksec' for detailed security info")
 
-                return '\n'.join(result)
+                return "\n".join(result)
 
         except FileNotFoundError:
             return f"File not found: {file_path}"
@@ -219,41 +220,41 @@ class ReverseTools:
     def pe_info(self, file_path: str) -> str:
         """Parse PE file header information"""
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 # Check DOS header
                 dos_magic = f.read(2)
-                if dos_magic != b'MZ':
+                if dos_magic != b"MZ":
                     return "Not a valid PE file"
 
                 result = ["PE File Information:", "-" * 50]
 
                 # Get PE header offset
-                f.seek(0x3c)
-                pe_offset = struct.unpack('<I', f.read(4))[0]
+                f.seek(0x3C)
+                pe_offset = struct.unpack("<I", f.read(4))[0]
 
                 # Check PE signature
                 f.seek(pe_offset)
                 pe_sig = f.read(4)
-                if pe_sig != b'PE\x00\x00':
+                if pe_sig != b"PE\x00\x00":
                     return "Invalid PE signature"
 
                 # Machine type
-                machine = struct.unpack('<H', f.read(2))[0]
-                machine_map = {0x14c: "i386", 0x8664: "AMD64", 0x1c0: "ARM"}
+                machine = struct.unpack("<H", f.read(2))[0]
+                machine_map = {0x14C: "i386", 0x8664: "AMD64", 0x1C0: "ARM"}
                 result.append(f"Machine: {machine_map.get(machine, hex(machine))}")
 
                 # Number of sections
-                num_sections = struct.unpack('<H', f.read(2))[0]
+                num_sections = struct.unpack("<H", f.read(2))[0]
                 result.append(f"Sections: {num_sections}")
 
                 # Timestamp
-                timestamp = struct.unpack('<I', f.read(4))[0]
+                timestamp = struct.unpack("<I", f.read(4))[0]
                 result.append(f"Timestamp: {timestamp}")
 
                 # Skip to characteristics
                 f.read(8)
-                opt_header_size = struct.unpack('<H', f.read(2))[0]
-                characteristics = struct.unpack('<H', f.read(2))[0]
+                struct.unpack("<H", f.read(2))[0]  # optional header size (unused)
+                characteristics = struct.unpack("<H", f.read(2))[0]
 
                 result.append(f"Characteristics: {hex(characteristics)}")
                 if characteristics & 0x0002:
@@ -264,13 +265,13 @@ class ReverseTools:
                     result.append("  - Large address aware")
 
                 # Optional header magic
-                opt_magic = struct.unpack('<H', f.read(2))[0]
-                if opt_magic == 0x10b:
+                opt_magic = struct.unpack("<H", f.read(2))[0]
+                if opt_magic == 0x10B:
                     result.append("Format: PE32")
-                elif opt_magic == 0x20b:
+                elif opt_magic == 0x20B:
                     result.append("Format: PE32+ (64-bit)")
 
-                return '\n'.join(result)
+                return "\n".join(result)
 
         except FileNotFoundError:
             return f"File not found: {file_path}"
@@ -285,16 +286,18 @@ class ReverseTools:
 
         if obf_type == "auto" or obf_type == "base64":
             try:
-                decoded = base64.b64decode(code).decode('utf-8', errors='replace')
+                decoded = base64.b64decode(code).decode("utf-8", errors="replace")
                 result.append(f"Base64 decoded: {decoded[:200]}")
             except (ValueError, UnicodeDecodeError):
                 pass
 
         if obf_type == "auto" or obf_type == "rot13":
-            rot13 = ''.join(
-                chr((ord(c) - ord('a') + 13) % 26 + ord('a')) if c.islower()
-                else chr((ord(c) - ord('A') + 13) % 26 + ord('A')) if c.isupper()
-                else c
+            rot13 = "".join(
+                (
+                    chr((ord(c) - ord("a") + 13) % 26 + ord("a"))
+                    if c.islower()
+                    else chr((ord(c) - ord("A") + 13) % 26 + ord("A")) if c.isupper() else c
+                )
                 for c in code
             )
             if rot13 != code:
@@ -307,7 +310,7 @@ class ReverseTools:
                 for key in [0xFF, 0x41, 0x55, 0xAA]:
                     decoded = bytes(b ^ key for b in code_bytes)
                     try:
-                        decoded_str = decoded.decode('ascii')
+                        decoded_str = decoded.decode("ascii")
                         if decoded_str.isprintable():
                             result.append(f"XOR 0x{key:02x}: {decoded_str[:100]}")
                     except UnicodeDecodeError:
@@ -317,7 +320,7 @@ class ReverseTools:
 
         if obf_type == "auto" or obf_type == "hex":
             try:
-                decoded = _hex_to_bytes(code).decode('utf-8', errors='replace')
+                decoded = _hex_to_bytes(code).decode("utf-8", errors="replace")
                 result.append(f"Hex decoded: {decoded[:200]}")
             except ValueError:
                 pass
@@ -325,17 +328,17 @@ class ReverseTools:
         if len(result) == 2:
             result.append("No deobfuscation successful")
 
-        return '\n'.join(result)
+        return "\n".join(result)
 
     # === String Analysis ===
 
     def find_strings(self, file_path: str, min_length: int = 4) -> str:
         """Extract printable strings from binary file"""
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 data = f.read()
 
-            printable = set(string.printable.encode()) - set(b'\t\n\r\x0b\x0c')
+            printable = set(string.printable.encode()) - set(b"\t\n\r\x0b\x0c")
 
             strings = []
             current = []
@@ -345,11 +348,11 @@ class ReverseTools:
                     current.append(chr(byte))
                 else:
                     if len(current) >= min_length:
-                        strings.append(''.join(current))
+                        strings.append("".join(current))
                     current = []
 
             if len(current) >= min_length:
-                strings.append(''.join(current))
+                strings.append("".join(current))
 
             result = [f"Strings (min length {min_length}):", "-" * 50]
             result.append(f"Found {len(strings)} strings\n")
@@ -361,7 +364,7 @@ class ReverseTools:
             if len(strings) > 50:
                 result.append(f"\n... and {len(strings) - 50} more")
 
-            return '\n'.join(result)
+            return "\n".join(result)
 
         except FileNotFoundError:
             return f"File not found: {file_path}"
@@ -413,16 +416,16 @@ class ReverseTools:
         if len(result) == 2:
             result.append("  No gadgets found")
 
-        return '\n'.join(result)
+        return "\n".join(result)
 
     # === Security Feature Detection ===
 
     def checksec(self, file_path: str) -> str:
         """Check ELF binary security features (NX, PIE, RELRO, Canary)"""
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 magic = f.read(4)
-                if magic != b'\x7fELF':
+                if magic != b"\x7fELF":
                     return "Not an ELF file"
                 data = magic + f.read()
 
@@ -430,25 +433,25 @@ class ReverseTools:
 
             ei_class = data[4]
             is64 = ei_class == 2
-            fmt = '<' if data[5] == 1 else '>'
+            fmt = "<" if data[5] == 1 else ">"
 
             if is64:
-                e_type = struct.unpack(fmt + 'H', data[16:18])[0]
-                e_phoff = struct.unpack(fmt + 'Q', data[32:40])[0]
-                e_phentsize = struct.unpack(fmt + 'H', data[54:56])[0]
-                e_phnum = struct.unpack(fmt + 'H', data[56:58])[0]
+                e_type = struct.unpack(fmt + "H", data[16:18])[0]
+                e_phoff = struct.unpack(fmt + "Q", data[32:40])[0]
+                e_phentsize = struct.unpack(fmt + "H", data[54:56])[0]
+                e_phnum = struct.unpack(fmt + "H", data[56:58])[0]
             else:
-                e_type = struct.unpack(fmt + 'H', data[16:18])[0]
-                e_phoff = struct.unpack(fmt + 'I', data[28:32])[0]
-                e_phentsize = struct.unpack(fmt + 'H', data[42:44])[0]
-                e_phnum = struct.unpack(fmt + 'H', data[44:46])[0]
+                e_type = struct.unpack(fmt + "H", data[16:18])[0]
+                e_phoff = struct.unpack(fmt + "I", data[28:32])[0]
+                e_phentsize = struct.unpack(fmt + "H", data[42:44])[0]
+                e_phnum = struct.unpack(fmt + "H", data[44:46])[0]
 
             # PIE
             result.append(f"  PIE:    {'Enabled' if e_type == 3 else 'Disabled'}")
 
             # Scan program headers
-            PT_GNU_STACK = 0x6474e551
-            PT_GNU_RELRO = 0x6474e552
+            PT_GNU_STACK = 0x6474E551
+            PT_GNU_RELRO = 0x6474E552
             PT_DYNAMIC = 2
             has_relro = False
             nx_enabled = False
@@ -456,11 +459,11 @@ class ReverseTools:
 
             for i in range(e_phnum):
                 off = e_phoff + i * e_phentsize
-                p_type = struct.unpack(fmt + 'I', data[off:off+4])[0]
+                p_type = struct.unpack(fmt + "I", data[off : off + 4])[0]
                 if is64:
-                    p_flags = struct.unpack(fmt + 'I', data[off+4:off+8])[0]
+                    p_flags = struct.unpack(fmt + "I", data[off + 4 : off + 8])[0]
                 else:
-                    p_flags = struct.unpack(fmt + 'I', data[off+24:off+28])[0]
+                    p_flags = struct.unpack(fmt + "I", data[off + 24 : off + 28])[0]
 
                 if p_type == PT_GNU_STACK:
                     nx_enabled = not (p_flags & 0x1)
@@ -468,11 +471,11 @@ class ReverseTools:
                     has_relro = True
                 elif p_type == PT_DYNAMIC:
                     if is64:
-                        dyn_offset = struct.unpack(fmt + 'Q', data[off+8:off+16])[0]
-                        dyn_size = struct.unpack(fmt + 'Q', data[off+32:off+40])[0]
+                        dyn_offset = struct.unpack(fmt + "Q", data[off + 8 : off + 16])[0]
+                        dyn_size = struct.unpack(fmt + "Q", data[off + 32 : off + 40])[0]
                     else:
-                        dyn_offset = struct.unpack(fmt + 'I', data[off+4:off+8])[0]
-                        dyn_size = struct.unpack(fmt + 'I', data[off+16:off+20])[0]
+                        dyn_offset = struct.unpack(fmt + "I", data[off + 4 : off + 8])[0]
+                        dyn_size = struct.unpack(fmt + "I", data[off + 16 : off + 20])[0]
 
             result.append(f"  NX:     {'Enabled' if nx_enabled else 'Disabled'}")
 
@@ -483,11 +486,11 @@ class ReverseTools:
                 doff = dyn_offset
                 while doff + entry_size <= dyn_offset + dyn_size:
                     if is64:
-                        d_tag = struct.unpack(fmt + 'q', data[doff:doff+8])[0]
-                        d_val = struct.unpack(fmt + 'Q', data[doff+8:doff+16])[0]
+                        d_tag = struct.unpack(fmt + "q", data[doff : doff + 8])[0]
+                        d_val = struct.unpack(fmt + "Q", data[doff + 8 : doff + 16])[0]
                     else:
-                        d_tag = struct.unpack(fmt + 'i', data[doff:doff+4])[0]
-                        d_val = struct.unpack(fmt + 'I', data[doff+4:doff+8])[0]
+                        d_tag = struct.unpack(fmt + "i", data[doff : doff + 4])[0]
+                        d_val = struct.unpack(fmt + "I", data[doff + 4 : doff + 8])[0]
                     if d_tag == 24 or (d_tag == 30 and d_val & 0x8):  # BIND_NOW / DF_BIND_NOW
                         has_bind_now = True
                     elif d_tag == 0:
@@ -502,7 +505,7 @@ class ReverseTools:
             result.append(f"  Canary: {'Found' if b'__stack_chk_fail' in data else 'Not found'}")
             result.append(f"  FORTIFY:{'Found' if b'_chk@' in data else 'Not found'}")
 
-            return '\n'.join(result)
+            return "\n".join(result)
 
         except FileNotFoundError:
             return f"File not found: {file_path}"
@@ -514,42 +517,50 @@ class ReverseTools:
     def elf_sections(self, file_path: str) -> str:
         """List ELF section headers with attributes"""
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 data = f.read()
 
-            if data[:4] != b'\x7fELF':
+            if data[:4] != b"\x7fELF":
                 return "Not an ELF file"
 
             is64 = data[4] == 2
-            fmt = '<' if data[5] == 1 else '>'
+            fmt = "<" if data[5] == 1 else ">"
 
             if is64:
-                e_shoff = struct.unpack(fmt + 'Q', data[40:48])[0]
-                e_shentsize = struct.unpack(fmt + 'H', data[58:60])[0]
-                e_shnum = struct.unpack(fmt + 'H', data[60:62])[0]
-                e_shstrndx = struct.unpack(fmt + 'H', data[62:64])[0]
+                e_shoff = struct.unpack(fmt + "Q", data[40:48])[0]
+                e_shentsize = struct.unpack(fmt + "H", data[58:60])[0]
+                e_shnum = struct.unpack(fmt + "H", data[60:62])[0]
+                e_shstrndx = struct.unpack(fmt + "H", data[62:64])[0]
             else:
-                e_shoff = struct.unpack(fmt + 'I', data[32:36])[0]
-                e_shentsize = struct.unpack(fmt + 'H', data[46:48])[0]
-                e_shnum = struct.unpack(fmt + 'H', data[48:50])[0]
-                e_shstrndx = struct.unpack(fmt + 'H', data[50:52])[0]
+                e_shoff = struct.unpack(fmt + "I", data[32:36])[0]
+                e_shentsize = struct.unpack(fmt + "H", data[46:48])[0]
+                e_shnum = struct.unpack(fmt + "H", data[48:50])[0]
+                e_shstrndx = struct.unpack(fmt + "H", data[50:52])[0]
 
             if e_shnum == 0:
                 return "No section headers"
 
             strtab_off = e_shoff + e_shstrndx * e_shentsize
             if is64:
-                str_offset = struct.unpack(fmt + 'Q', data[strtab_off+24:strtab_off+32])[0]
-                str_size = struct.unpack(fmt + 'Q', data[strtab_off+32:strtab_off+40])[0]
+                str_offset = struct.unpack(fmt + "Q", data[strtab_off + 24 : strtab_off + 32])[0]
+                str_size = struct.unpack(fmt + "Q", data[strtab_off + 32 : strtab_off + 40])[0]
             else:
-                str_offset = struct.unpack(fmt + 'I', data[strtab_off+16:strtab_off+20])[0]
-                str_size = struct.unpack(fmt + 'I', data[strtab_off+20:strtab_off+24])[0]
-            strtab = data[str_offset:str_offset + str_size]
+                str_offset = struct.unpack(fmt + "I", data[strtab_off + 16 : strtab_off + 20])[0]
+                str_size = struct.unpack(fmt + "I", data[strtab_off + 20 : strtab_off + 24])[0]
+            strtab = data[str_offset : str_offset + str_size]
 
             sh_types = {
-                0: 'NULL', 1: 'PROGBITS', 2: 'SYMTAB', 3: 'STRTAB',
-                4: 'RELA', 5: 'HASH', 6: 'DYNAMIC', 7: 'NOTE',
-                8: 'NOBITS', 9: 'REL', 11: 'DYNSYM',
+                0: "NULL",
+                1: "PROGBITS",
+                2: "SYMTAB",
+                3: "STRTAB",
+                4: "RELA",
+                5: "HASH",
+                6: "DYNAMIC",
+                7: "NOTE",
+                8: "NOBITS",
+                9: "REL",
+                11: "DYNSYM",
             }
 
             result = ["ELF Sections:", "-" * 60]
@@ -559,27 +570,34 @@ class ReverseTools:
             for i in range(e_shnum):
                 off = e_shoff + i * e_shentsize
                 if is64:
-                    sh_name = struct.unpack(fmt + 'I', data[off:off+4])[0]
-                    sh_type = struct.unpack(fmt + 'I', data[off+4:off+8])[0]
-                    sh_flags = struct.unpack(fmt + 'Q', data[off+8:off+16])[0]
-                    sh_size = struct.unpack(fmt + 'Q', data[off+32:off+40])[0]
+                    sh_name = struct.unpack(fmt + "I", data[off : off + 4])[0]
+                    sh_type = struct.unpack(fmt + "I", data[off + 4 : off + 8])[0]
+                    sh_flags = struct.unpack(fmt + "Q", data[off + 8 : off + 16])[0]
+                    sh_size = struct.unpack(fmt + "Q", data[off + 32 : off + 40])[0]
                 else:
-                    sh_name = struct.unpack(fmt + 'I', data[off:off+4])[0]
-                    sh_type = struct.unpack(fmt + 'I', data[off+4:off+8])[0]
-                    sh_flags = struct.unpack(fmt + 'I', data[off+8:off+12])[0]
-                    sh_size = struct.unpack(fmt + 'I', data[off+20:off+24])[0]
+                    sh_name = struct.unpack(fmt + "I", data[off : off + 4])[0]
+                    sh_type = struct.unpack(fmt + "I", data[off + 4 : off + 8])[0]
+                    sh_flags = struct.unpack(fmt + "I", data[off + 8 : off + 12])[0]
+                    sh_size = struct.unpack(fmt + "I", data[off + 20 : off + 24])[0]
 
-                name_end = strtab.find(b'\x00', sh_name)
-                name = strtab[sh_name:name_end].decode('ascii', errors='replace') if name_end > sh_name else ''
-                type_name = sh_types.get(sh_type, f'0x{sh_type:x}')
-                flags_str = ''
-                if sh_flags & 0x1: flags_str += 'W'
-                if sh_flags & 0x2: flags_str += 'A'
-                if sh_flags & 0x4: flags_str += 'X'
+                name_end = strtab.find(b"\x00", sh_name)
+                name = (
+                    strtab[sh_name:name_end].decode("ascii", errors="replace")
+                    if name_end > sh_name
+                    else ""
+                )
+                type_name = sh_types.get(sh_type, f"0x{sh_type:x}")
+                flags_str = ""
+                if sh_flags & 0x1:
+                    flags_str += "W"
+                if sh_flags & 0x2:
+                    flags_str += "A"
+                if sh_flags & 0x4:
+                    flags_str += "X"
 
                 result.append(f"{i:<4} {name:<20} {type_name:<12} {sh_size:<10} {flags_str}")
 
-            return '\n'.join(result)
+            return "\n".join(result)
 
         except FileNotFoundError:
             return f"File not found: {file_path}"
@@ -591,53 +609,57 @@ class ReverseTools:
     def elf_symbols(self, file_path: str, section: str = ".symtab") -> str:
         """Extract symbol table entries from ELF binary"""
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 data = f.read()
 
-            if data[:4] != b'\x7fELF':
+            if data[:4] != b"\x7fELF":
                 return "Not an ELF file"
 
             is64 = data[4] == 2
-            fmt = '<' if data[5] == 1 else '>'
+            fmt = "<" if data[5] == 1 else ">"
 
             if is64:
-                e_shoff = struct.unpack(fmt + 'Q', data[40:48])[0]
-                e_shentsize = struct.unpack(fmt + 'H', data[58:60])[0]
-                e_shnum = struct.unpack(fmt + 'H', data[60:62])[0]
-                e_shstrndx = struct.unpack(fmt + 'H', data[62:64])[0]
+                e_shoff = struct.unpack(fmt + "Q", data[40:48])[0]
+                e_shentsize = struct.unpack(fmt + "H", data[58:60])[0]
+                e_shnum = struct.unpack(fmt + "H", data[60:62])[0]
+                e_shstrndx = struct.unpack(fmt + "H", data[62:64])[0]
             else:
-                e_shoff = struct.unpack(fmt + 'I', data[32:36])[0]
-                e_shentsize = struct.unpack(fmt + 'H', data[46:48])[0]
-                e_shnum = struct.unpack(fmt + 'H', data[48:50])[0]
-                e_shstrndx = struct.unpack(fmt + 'H', data[50:52])[0]
+                e_shoff = struct.unpack(fmt + "I", data[32:36])[0]
+                e_shentsize = struct.unpack(fmt + "H", data[46:48])[0]
+                e_shnum = struct.unpack(fmt + "H", data[48:50])[0]
+                e_shstrndx = struct.unpack(fmt + "H", data[50:52])[0]
 
             strtab_hdr = e_shoff + e_shstrndx * e_shentsize
             if is64:
-                shstr_off = struct.unpack(fmt + 'Q', data[strtab_hdr+24:strtab_hdr+32])[0]
-                shstr_sz = struct.unpack(fmt + 'Q', data[strtab_hdr+32:strtab_hdr+40])[0]
+                shstr_off = struct.unpack(fmt + "Q", data[strtab_hdr + 24 : strtab_hdr + 32])[0]
+                shstr_sz = struct.unpack(fmt + "Q", data[strtab_hdr + 32 : strtab_hdr + 40])[0]
             else:
-                shstr_off = struct.unpack(fmt + 'I', data[strtab_hdr+16:strtab_hdr+20])[0]
-                shstr_sz = struct.unpack(fmt + 'I', data[strtab_hdr+20:strtab_hdr+24])[0]
-            shstrtab = data[shstr_off:shstr_off + shstr_sz]
+                shstr_off = struct.unpack(fmt + "I", data[strtab_hdr + 16 : strtab_hdr + 20])[0]
+                shstr_sz = struct.unpack(fmt + "I", data[strtab_hdr + 20 : strtab_hdr + 24])[0]
+            shstrtab = data[shstr_off : shstr_off + shstr_sz]
 
             # Find target section
             sym_off = sym_size = sym_entsize = sym_link = 0
             for i in range(e_shnum):
                 off = e_shoff + i * e_shentsize
-                sh_name_idx = struct.unpack(fmt + 'I', data[off:off+4])[0]
-                name_end = shstrtab.find(b'\x00', sh_name_idx)
-                name = shstrtab[sh_name_idx:name_end].decode('ascii', errors='replace') if name_end > sh_name_idx else ''
+                sh_name_idx = struct.unpack(fmt + "I", data[off : off + 4])[0]
+                name_end = shstrtab.find(b"\x00", sh_name_idx)
+                name = (
+                    shstrtab[sh_name_idx:name_end].decode("ascii", errors="replace")
+                    if name_end > sh_name_idx
+                    else ""
+                )
                 if name == section:
                     if is64:
-                        sym_off = struct.unpack(fmt + 'Q', data[off+24:off+32])[0]
-                        sym_size = struct.unpack(fmt + 'Q', data[off+32:off+40])[0]
-                        sym_entsize = struct.unpack(fmt + 'Q', data[off+56:off+64])[0]
-                        sym_link = struct.unpack(fmt + 'I', data[off+40:off+44])[0]
+                        sym_off = struct.unpack(fmt + "Q", data[off + 24 : off + 32])[0]
+                        sym_size = struct.unpack(fmt + "Q", data[off + 32 : off + 40])[0]
+                        sym_entsize = struct.unpack(fmt + "Q", data[off + 56 : off + 64])[0]
+                        sym_link = struct.unpack(fmt + "I", data[off + 40 : off + 44])[0]
                     else:
-                        sym_off = struct.unpack(fmt + 'I', data[off+16:off+20])[0]
-                        sym_size = struct.unpack(fmt + 'I', data[off+20:off+24])[0]
-                        sym_entsize = struct.unpack(fmt + 'I', data[off+36:off+40])[0]
-                        sym_link = struct.unpack(fmt + 'I', data[off+28:off+32])[0]
+                        sym_off = struct.unpack(fmt + "I", data[off + 16 : off + 20])[0]
+                        sym_size = struct.unpack(fmt + "I", data[off + 20 : off + 24])[0]
+                        sym_entsize = struct.unpack(fmt + "I", data[off + 36 : off + 40])[0]
+                        sym_link = struct.unpack(fmt + "I", data[off + 28 : off + 32])[0]
                     break
 
             if sym_size == 0:
@@ -645,15 +667,15 @@ class ReverseTools:
 
             link_hdr = e_shoff + sym_link * e_shentsize
             if is64:
-                str_off = struct.unpack(fmt + 'Q', data[link_hdr+24:link_hdr+32])[0]
-                str_sz = struct.unpack(fmt + 'Q', data[link_hdr+32:link_hdr+40])[0]
+                str_off = struct.unpack(fmt + "Q", data[link_hdr + 24 : link_hdr + 32])[0]
+                str_sz = struct.unpack(fmt + "Q", data[link_hdr + 32 : link_hdr + 40])[0]
             else:
-                str_off = struct.unpack(fmt + 'I', data[link_hdr+16:link_hdr+20])[0]
-                str_sz = struct.unpack(fmt + 'I', data[link_hdr+20:link_hdr+24])[0]
-            sym_strtab = data[str_off:str_off + str_sz]
+                str_off = struct.unpack(fmt + "I", data[link_hdr + 16 : link_hdr + 20])[0]
+                str_sz = struct.unpack(fmt + "I", data[link_hdr + 20 : link_hdr + 24])[0]
+            sym_strtab = data[str_off : str_off + str_sz]
 
-            bind_names = {0: 'LOCAL', 1: 'GLOBAL', 2: 'WEAK'}
-            type_names = {0: 'NOTYPE', 1: 'OBJECT', 2: 'FUNC', 3: 'SECTION', 4: 'FILE'}
+            bind_names = {0: "LOCAL", 1: "GLOBAL", 2: "WEAK"}
+            type_names = {0: "NOTYPE", 1: "OBJECT", 2: "FUNC", 3: "SECTION", 4: "FILE"}
 
             result = [f"ELF Symbols ({section}):", "-" * 60]
             num_syms = sym_size // sym_entsize if sym_entsize else 0
@@ -662,20 +684,24 @@ class ReverseTools:
             for i in range(num_syms):
                 soff = sym_off + i * sym_entsize
                 if is64:
-                    st_name = struct.unpack(fmt + 'I', data[soff:soff+4])[0]
+                    st_name = struct.unpack(fmt + "I", data[soff : soff + 4])[0]
                     st_info = data[soff + 4]
-                    st_value = struct.unpack(fmt + 'Q', data[soff+8:soff+16])[0]
-                    st_size = struct.unpack(fmt + 'Q', data[soff+16:soff+24])[0]
+                    st_value = struct.unpack(fmt + "Q", data[soff + 8 : soff + 16])[0]
+                    st_size = struct.unpack(fmt + "Q", data[soff + 16 : soff + 24])[0]
                 else:
-                    st_name = struct.unpack(fmt + 'I', data[soff:soff+4])[0]
+                    st_name = struct.unpack(fmt + "I", data[soff : soff + 4])[0]
                     st_info = data[soff + 12]
-                    st_value = struct.unpack(fmt + 'I', data[soff+4:soff+8])[0]
-                    st_size = struct.unpack(fmt + 'I', data[soff+8:soff+12])[0]
+                    st_value = struct.unpack(fmt + "I", data[soff + 4 : soff + 8])[0]
+                    st_size = struct.unpack(fmt + "I", data[soff + 8 : soff + 12])[0]
 
                 st_bind = st_info >> 4
-                st_type = st_info & 0xf
-                name_end = sym_strtab.find(b'\x00', st_name)
-                name = sym_strtab[st_name:name_end].decode('ascii', errors='replace') if name_end > st_name else ''
+                st_type = st_info & 0xF
+                name_end = sym_strtab.find(b"\x00", st_name)
+                name = (
+                    sym_strtab[st_name:name_end].decode("ascii", errors="replace")
+                    if name_end > st_name
+                    else ""
+                )
                 if not name:
                     continue
                 if st_type == 2:
@@ -687,7 +713,7 @@ class ReverseTools:
                 )
 
             result.append(f"\nTotal named symbols: {num_syms}, functions: {func_count}")
-            return '\n'.join(result)
+            return "\n".join(result)
 
         except FileNotFoundError:
             return f"File not found: {file_path}"

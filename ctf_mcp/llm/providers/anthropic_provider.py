@@ -6,9 +6,12 @@ Supports Claude models via Anthropic API.
 
 import json
 import logging
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, AsyncIterator, Optional
 
 from .base import LLMProviderBase, LLMResponse, Message, ToolCall
+
+if TYPE_CHECKING:
+    from ..config import LLMConfig
 
 logger = logging.getLogger("ctf-mcp.llm.anthropic")
 
@@ -38,8 +41,7 @@ class AnthropicProvider(LLMProviderBase):
                 from anthropic import AsyncAnthropic
             except ImportError:
                 raise ImportError(
-                    "Anthropic package not installed. "
-                    "Install with: pip install anthropic"
+                    "Anthropic package not installed. " "Install with: pip install anthropic"
                 )
 
             self._client = AsyncAnthropic(
@@ -51,10 +53,7 @@ class AnthropicProvider(LLMProviderBase):
         return self._client
 
     async def complete(
-        self,
-        messages: list[Message],
-        tools: Optional[list[dict]] = None,
-        **kwargs
+        self, messages: list[Message], tools: Optional[list[dict]] = None, **kwargs
     ) -> LLMResponse:
         """
         Generate a completion using Anthropic API.
@@ -104,11 +103,7 @@ class AnthropicProvider(LLMProviderBase):
             self.logger.error("Anthropic API error: %s", e)
             raise
 
-    async def stream(
-        self,
-        messages: list[Message],
-        **kwargs
-    ) -> AsyncIterator[str]:
+    async def stream(self, messages: list[Message], **kwargs) -> AsyncIterator[str]:
         """
         Stream a completion from Anthropic.
 
@@ -153,11 +148,13 @@ class AnthropicProvider(LLMProviderBase):
             # Tool result message
             return {
                 "role": "user",
-                "content": [{
-                    "type": "tool_result",
-                    "tool_use_id": msg.tool_call_id,
-                    "content": msg.content,
-                }]
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": msg.tool_call_id,
+                        "content": msg.content,
+                    }
+                ],
             }
         elif msg.role == "assistant" and msg.tool_calls:
             # Assistant message with tool use
@@ -165,12 +162,14 @@ class AnthropicProvider(LLMProviderBase):
             if msg.content:
                 content.append({"type": "text", "text": msg.content})
             for tc in msg.tool_calls:
-                content.append({
-                    "type": "tool_use",
-                    "id": tc.get("id"),
-                    "name": tc.get("function", {}).get("name"),
-                    "input": json.loads(tc.get("function", {}).get("arguments", "{}")),
-                })
+                content.append(
+                    {
+                        "type": "tool_use",
+                        "id": tc.get("id"),
+                        "name": tc.get("function", {}).get("name"),
+                        "input": json.loads(tc.get("function", {}).get("arguments", "{}")),
+                    }
+                )
             return {"role": "assistant", "content": content}
         else:
             return {"role": msg.role, "content": msg.content}
@@ -182,18 +181,26 @@ class AnthropicProvider(LLMProviderBase):
             # Handle OpenAI format
             if "type" in tool and tool["type"] == "function":
                 func = tool["function"]
-                formatted.append({
-                    "name": func["name"],
-                    "description": func.get("description", ""),
-                    "input_schema": func.get("parameters", {"type": "object", "properties": {}}),
-                })
+                formatted.append(
+                    {
+                        "name": func["name"],
+                        "description": func.get("description", ""),
+                        "input_schema": func.get(
+                            "parameters", {"type": "object", "properties": {}}
+                        ),
+                    }
+                )
             elif "function" in tool:
                 func = tool["function"]
-                formatted.append({
-                    "name": func["name"],
-                    "description": func.get("description", ""),
-                    "input_schema": func.get("parameters", {"type": "object", "properties": {}}),
-                })
+                formatted.append(
+                    {
+                        "name": func["name"],
+                        "description": func.get("description", ""),
+                        "input_schema": func.get(
+                            "parameters", {"type": "object", "properties": {}}
+                        ),
+                    }
+                )
             else:
                 # Assume already in Anthropic format
                 formatted.append(tool)
@@ -208,11 +215,13 @@ class AnthropicProvider(LLMProviderBase):
             if block.type == "text":
                 content_parts.append(block.text)
             elif block.type == "tool_use":
-                tool_calls.append(ToolCall(
-                    id=block.id,
-                    name=block.name,
-                    arguments=json.dumps(block.input),
-                ))
+                tool_calls.append(
+                    ToolCall(
+                        id=block.id,
+                        name=block.name,
+                        arguments=json.dumps(block.input),
+                    )
+                )
 
         content = "\n".join(content_parts)
 

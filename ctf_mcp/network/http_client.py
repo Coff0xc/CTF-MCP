@@ -4,18 +4,19 @@ Async HTTP client for web-based CTF challenges
 """
 
 import asyncio
-import time
-import re
-from dataclasses import dataclass, field
-from typing import Any, Optional, Union
-from urllib.parse import urljoin, urlparse
 import logging
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any, Optional
+from urllib.parse import urljoin
 
 logger = logging.getLogger("ctf-mcp.network.http")
 
 # Try to import httpx for async support
 try:
     import httpx
+
     HTTPX_AVAILABLE = True
 except ImportError:
     HTTPX_AVAILABLE = False
@@ -23,6 +24,7 @@ except ImportError:
 # Fallback to requests
 try:
     import requests
+
     REQUESTS_AVAILABLE = True
 except ImportError:
     REQUESTS_AVAILABLE = False
@@ -31,6 +33,7 @@ except ImportError:
 @dataclass
 class HTTPResponse:
     """HTTP response wrapper"""
+
     success: bool = False
     status_code: int = 0
     headers: dict[str, str] = field(default_factory=dict)
@@ -44,9 +47,10 @@ class HTTPResponse:
     def json(self) -> Any:
         """Parse response as JSON"""
         import json
+
         return json.loads(self.text)
 
-    def find_flag(self, pattern: str = r'flag\{[^}]+\}') -> Optional[str]:
+    def find_flag(self, pattern: str = r"flag\{[^}]+\}") -> Optional[str]:
         """Search for flag pattern"""
         match = re.search(pattern, self.text, re.IGNORECASE)
         return match.group(0) if match else None
@@ -97,7 +101,7 @@ class HTTPClient:
 
     def _build_url(self, path: str) -> str:
         """Build full URL from path"""
-        if path.startswith('http'):
+        if path.startswith("http"):
             return path
         if self.base_url:
             return urljoin(self.base_url, path)
@@ -132,15 +136,15 @@ class HTTPClient:
         )
 
         # Headers
-        if hasattr(resp, 'headers'):
+        if hasattr(resp, "headers"):
             result.headers = dict(resp.headers)
 
         # Cookies
-        if hasattr(resp, 'cookies'):
+        if hasattr(resp, "cookies"):
             result.cookies = dict(resp.cookies)
 
         # URL
-        if hasattr(resp, 'url'):
+        if hasattr(resp, "url"):
             result.url = str(resp.url)
 
         return result
@@ -311,7 +315,7 @@ class AsyncHTTPClient:
         self._client: Optional[httpx.AsyncClient] = None
 
     def _build_url(self, path: str) -> str:
-        if path.startswith('http'):
+        if path.startswith("http"):
             return path
         if self.base_url:
             return urljoin(self.base_url, path)
@@ -380,6 +384,7 @@ class AsyncHTTPClient:
 
 
 # Convenience functions
+
 
 def get(url: str, **kwargs) -> HTTPResponse:
     """Quick GET request"""

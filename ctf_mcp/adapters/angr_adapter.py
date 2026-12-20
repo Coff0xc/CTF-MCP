@@ -3,10 +3,9 @@ Angr Adapter
 Interface for angr symbolic execution framework
 """
 
-import re
-from typing import Any, Optional
+from typing import Optional
 
-from .base import PythonLibraryAdapter, AdapterResult
+from .base import AdapterResult, PythonLibraryAdapter
 
 
 class AngrAdapter(PythonLibraryAdapter):
@@ -45,6 +44,7 @@ class AngrAdapter(PythonLibraryAdapter):
     def _get_version(self) -> Optional[str]:
         try:
             import angr
+
             return angr.__version__
         except Exception:
             return None
@@ -55,6 +55,7 @@ class AngrAdapter(PythonLibraryAdapter):
             try:
                 import angr
                 import claripy
+
                 self._angr = angr
                 self._claripy = claripy
             except ImportError:
@@ -101,7 +102,9 @@ class AngrAdapter(PythonLibraryAdapter):
                     symbols[sym.name] = hex(sym.rebased_addr)
             result.data["symbols"] = dict(list(symbols.items())[:30])
 
-            result.output = f"Binary: {project.arch.name} {project.arch.bits}-bit, entry: {hex(project.entry)}"
+            result.output = (
+                f"Binary: {project.arch.name} {project.arch.bits}-bit, entry: {hex(project.entry)}"
+            )
 
         except Exception as e:
             result.error = str(e)
@@ -113,7 +116,7 @@ class AngrAdapter(PythonLibraryAdapter):
         binary_path: str,
         target_addr: int,
         avoid_addrs: Optional[list[int]] = None,
-        timeout: int = 300
+        timeout: int = 300,
     ) -> AdapterResult:
         """
         Find execution path to target address.
@@ -142,11 +145,7 @@ class AngrAdapter(PythonLibraryAdapter):
             avoid = avoid_addrs or []
 
             # Explore to find path
-            simgr.explore(
-                find=target_addr,
-                avoid=avoid,
-                timeout=timeout
-            )
+            simgr.explore(find=target_addr, avoid=avoid, timeout=timeout)
 
             if simgr.found:
                 found_state = simgr.found[0]
@@ -187,10 +186,7 @@ class AngrAdapter(PythonLibraryAdapter):
         return result
 
     def solve_constraints(
-        self,
-        binary_path: str,
-        find_output: bytes,
-        stdin_length: int = 100
+        self, binary_path: str, find_output: bytes, stdin_length: int = 100
     ) -> AdapterResult:
         """
         Solve for input that produces specific output.
@@ -215,10 +211,10 @@ class AngrAdapter(PythonLibraryAdapter):
             project = angr.Project(binary_path, auto_load_libs=False)
 
             # Create symbolic stdin
-            stdin_sym = claripy.BVS('stdin', stdin_length * 8)
+            stdin_sym = claripy.BVS("stdin", stdin_length * 8)
 
             state = project.factory.entry_state(
-                stdin=angr.SimFileStream(name='stdin', content=stdin_sym)
+                stdin=angr.SimFileStream(name="stdin", content=stdin_sym)
             )
 
             simgr = project.factory.simulation_manager(state)
@@ -243,9 +239,10 @@ class AngrAdapter(PythonLibraryAdapter):
                 result.data = {
                     "found": True,
                     "input_hex": solution.hex(),
-                    "input_ascii": solution.decode('utf-8', errors='replace'),
+                    "input_ascii": solution.decode("utf-8", errors="replace"),
                 }
-                result.output = f"Solution found:\nHex: {solution.hex()}\nASCII: {solution.decode('utf-8', errors='replace')}"
+                ascii_text = solution.decode("utf-8", errors="replace")
+                result.output = f"Solution found:\nHex: {solution.hex()}\nASCII: {ascii_text}"
 
             else:
                 result.success = False
@@ -256,11 +253,7 @@ class AngrAdapter(PythonLibraryAdapter):
 
         return result
 
-    def find_vulnerability(
-        self,
-        binary_path: str,
-        vuln_type: str = "overflow"
-    ) -> AdapterResult:
+    def find_vulnerability(self, binary_path: str, vuln_type: str = "overflow") -> AdapterResult:
         """
         Search for vulnerabilities using symbolic execution.
 
@@ -294,11 +287,13 @@ class AngrAdapter(PythonLibraryAdapter):
 
                 if simgr.found:
                     for s in simgr.found:
-                        vulnerabilities.append({
-                            "type": "buffer_overflow",
-                            "description": "Unconstrained instruction pointer",
-                            "state_addr": hex(s.addr) if hasattr(s, 'addr') else "unknown",
-                        })
+                        vulnerabilities.append(
+                            {
+                                "type": "buffer_overflow",
+                                "description": "Unconstrained instruction pointer",
+                                "state_addr": hex(s.addr) if hasattr(s, "addr") else "unknown",
+                            }
+                        )
 
             result.success = True
             result.data = {
@@ -341,7 +336,7 @@ class AngrAdapter(PythonLibraryAdapter):
             # Get function info
             functions = {}
             for func_addr, func in cfg.functions.items():
-                if func.name and not func.name.startswith('_'):
+                if func.name and not func.name.startswith("_"):
                     functions[func.name] = {
                         "addr": hex(func_addr),
                         "size": func.size,
@@ -355,7 +350,9 @@ class AngrAdapter(PythonLibraryAdapter):
                 "total_nodes": cfg.graph.number_of_nodes(),
                 "total_edges": cfg.graph.number_of_edges(),
             }
-            result.output = f"CFG: {len(cfg.functions)} functions, {cfg.graph.number_of_nodes()} nodes"
+            result.output = (
+                f"CFG: {len(cfg.functions)} functions, {cfg.graph.number_of_nodes()} nodes"
+            )
 
         except Exception as e:
             result.error = str(e)

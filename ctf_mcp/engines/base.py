@@ -9,7 +9,7 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
@@ -19,13 +19,14 @@ logger = logging.getLogger("ctf-mcp.engine")
 
 class EngineCapability(Enum):
     """Capabilities that an engine may have"""
-    ANALYZE = auto()       # Can analyze challenge files
-    DECODE = auto()        # Can decode/decrypt data
-    EXPLOIT = auto()       # Can generate exploits
-    REMOTE = auto()        # Can interact with remote targets
-    FILE_ANALYSIS = auto() # Can analyze binary files
-    BRUTEFORCE = auto()    # Can perform bruteforce attacks
-    EXTRACT = auto()       # Can extract hidden data
+
+    ANALYZE = auto()  # Can analyze challenge files
+    DECODE = auto()  # Can decode/decrypt data
+    EXPLOIT = auto()  # Can generate exploits
+    REMOTE = auto()  # Can interact with remote targets
+    FILE_ANALYSIS = auto()  # Can analyze binary files
+    BRUTEFORCE = auto()  # Can perform bruteforce attacks
+    EXTRACT = auto()  # Can extract hidden data
 
 
 @dataclass
@@ -43,6 +44,7 @@ class EngineResult:
         error: Error message if failed
         duration: Time taken in seconds
     """
+
     success: bool = False
     flag: Optional[str] = None
     data: Any = None
@@ -78,13 +80,13 @@ class SolvingEngine(ABC):
 
     # Flag patterns to search for
     FLAG_PATTERNS = [
-        r'flag\{[^}]+\}',
-        r'FLAG\{[^}]+\}',
-        r'ctf\{[^}]+\}',
-        r'CTF\{[^}]+\}',
-        r'picoCTF\{[^}]+\}',
-        r'HTB\{[^}]+\}',
-        r'FLAG-[A-Za-z0-9_-]+',
+        r"flag\{[^}]+\}",
+        r"FLAG\{[^}]+\}",
+        r"ctf\{[^}]+\}",
+        r"CTF\{[^}]+\}",
+        r"picoCTF\{[^}]+\}",
+        r"HTB\{[^}]+\}",
+        r"FLAG-[A-Za-z0-9_-]+",
     ]
 
     def __init__(self):
@@ -172,11 +174,11 @@ class SolvingEngine(ABC):
         """Get the tools module (lazy load)"""
         if self._tools is None:
             from ..tools.crypto import CryptoTools
-            from ..tools.web import WebTools
-            from ..tools.pwn import PwnTools
-            from ..tools.reverse import ReverseTools
             from ..tools.forensics import ForensicsTools
             from ..tools.misc import MiscTools
+            from ..tools.pwn import PwnTools
+            from ..tools.reverse import ReverseTools
+            from ..tools.web import WebTools
 
             self._tools = {
                 "crypto": CryptoTools(),
@@ -191,8 +193,8 @@ class SolvingEngine(ABC):
     def _read_file(self, file_path: str, binary: bool = False) -> Optional[Any]:
         """Safely read a file"""
         try:
-            mode = 'rb' if binary else 'r'
-            with open(file_path, mode, errors='ignore' if not binary else None) as f:
+            mode = "rb" if binary else "r"
+            with open(file_path, mode, errors="ignore" if not binary else None) as f:
                 return f.read()
         except (IOError, PermissionError) as e:
             self.logger.warning("Failed to read file %s: %s", file_path, e)
