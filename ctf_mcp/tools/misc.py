@@ -7,7 +7,8 @@ import re
 import string
 import urllib.parse
 
-from ..utils.helpers import clean_hex, hex_to_bytes as _hex_to_bytes
+from ..utils.helpers import clean_hex
+from ..utils.helpers import hex_to_bytes as _hex_to_bytes
 
 
 class MiscTools:
@@ -47,7 +48,8 @@ class MiscTools:
     def hex_encode(self, data: str) -> str:
         """Encode string to hexadecimal"""
         hex_str = data.encode().hex()
-        return f"Hex: {hex_str}\nWith spaces: {' '.join(hex_str[i:i+2] for i in range(0, len(hex_str), 2))}"
+        spaced = " ".join(hex_str[i : i + 2] for i in range(0, len(hex_str), 2))
+        return f"Hex: {hex_str}\nWith spaces: {spaced}"
 
     def hex_decode(self, data: str) -> str:
         """Decode hexadecimal to string"""
@@ -61,8 +63,8 @@ class MiscTools:
 
     def url_encode(self, data: str) -> str:
         """URL encode string"""
-        encoded = urllib.parse.quote(data, safe='')
-        double_encoded = urllib.parse.quote(encoded, safe='')
+        encoded = urllib.parse.quote(data, safe="")
+        double_encoded = urllib.parse.quote(encoded, safe="")
         return f"URL encoded: {encoded}\nDouble encoded: {double_encoded}"
 
     def url_decode(self, data: str) -> str:
@@ -79,11 +81,13 @@ class MiscTools:
     def html_encode(self, data: str) -> str:
         """HTML encode string"""
         import html
+
         return html.escape(data)
 
     def html_decode(self, data: str) -> str:
         """HTML decode string"""
         import html
+
         return html.unescape(data)
 
     # === Base Conversion ===
@@ -93,20 +97,21 @@ class MiscTools:
         try:
             # First convert to integer
             if from_base == "bin":
-                value = int(data.replace(' ', ''), 2)
+                value = int(data.replace(" ", ""), 2)
             elif from_base == "dec":
                 value = int(data)
             elif from_base == "hex":
                 value = int(clean_hex(data), 16)
             elif from_base == "str":
-                value = int.from_bytes(data.encode(), 'big')
+                value = int.from_bytes(data.encode(), "big")
             else:
                 return f"Unknown source format: {from_base}"
 
             # Then convert to target format
             if to_base == "bin":
                 result = bin(value)[2:]
-                result = f"Binary: {result}\nWith spaces: {' '.join(result[i:i+8] for i in range(0, len(result), 8))}"
+                spaced = " ".join(result[i : i + 8] for i in range(0, len(result), 8))
+                result = f"Binary: {result}\nWith spaces: {spaced}"
             elif to_base == "dec":
                 result = f"Decimal: {value}"
             elif to_base == "hex":
@@ -114,7 +119,7 @@ class MiscTools:
                 result = f"Hex: {hex_str}\nWith 0x: 0x{hex_str}"
             elif to_base == "str":
                 byte_len = (value.bit_length() + 7) // 8
-                result = value.to_bytes(byte_len, 'big').decode('utf-8', errors='replace')
+                result = value.to_bytes(byte_len, "big").decode("utf-8", errors="replace")
                 result = f"String: {result}"
             else:
                 return f"Unknown target format: {to_base}"
@@ -129,14 +134,14 @@ class MiscTools:
     def find_flag(self, text: str, prefix: str = "flag") -> str:
         """Search for flag patterns in text"""
         patterns = [
-            rf"{prefix}\{{[^}}]+\}}",      # flag{...}
-            rf"{prefix}\[[^\]]+\]",        # flag[...]
-            rf"{prefix}\([^)]+\)",         # flag(...)
-            r"CTF\{[^}]+\}",               # CTF{...}
-            r"FLAG\{[^}]+\}",              # FLAG{...}
-            r"flag\{[^}]+\}",              # flag{...}
-            r"[A-Za-z0-9+/=]{20,}",        # Potential Base64
-            r"[0-9a-fA-F]{32,}",           # Potential hex/hash
+            rf"{prefix}\{{[^}}]+\}}",  # flag{...}
+            rf"{prefix}\[[^\]]+\]",  # flag[...]
+            rf"{prefix}\([^)]+\)",  # flag(...)
+            r"CTF\{[^}]+\}",  # CTF{...}
+            r"FLAG\{[^}]+\}",  # FLAG{...}
+            r"flag\{[^}]+\}",  # flag{...}
+            r"[A-Za-z0-9+/=]{20,}",  # Potential Base64
+            r"[0-9a-fA-F]{32,}",  # Potential hex/hash
         ]
 
         found = []
@@ -145,7 +150,7 @@ class MiscTools:
             found.extend(matches)
 
         if found:
-            return "Found potential flags:\n" + '\n'.join(f"  - {f}" for f in set(found))
+            return "Found potential flags:\n" + "\n".join(f"  - {f}" for f in set(found))
         return "No flags found"
 
     def strings_extract(self, data: str, min_length: int = 4) -> str:
@@ -155,7 +160,7 @@ class MiscTools:
         except ValueError:
             binary_data = data.encode()
 
-        printable = set(string.printable.encode()) - set(b'\t\n\r\x0b\x0c')
+        printable = set(string.printable.encode()) - set(b"\t\n\r\x0b\x0c")
         strings = []
         current = []
 
@@ -164,14 +169,14 @@ class MiscTools:
                 current.append(chr(byte))
             else:
                 if len(current) >= min_length:
-                    strings.append(''.join(current))
+                    strings.append("".join(current))
                 current = []
 
         if len(current) >= min_length:
-            strings.append(''.join(current))
+            strings.append("".join(current))
 
         if strings:
-            return f"Found {len(strings)} strings (min length {min_length}):\n" + '\n'.join(strings)
+            return f"Found {len(strings)} strings (min length {min_length}):\n" + "\n".join(strings)
         return "No printable strings found"
 
     # === Encoding Detection ===
@@ -181,29 +186,30 @@ class MiscTools:
         results = ["Encoding Detection Results:", "-" * 40]
 
         # Check Base64
-        base64_pattern = r'^[A-Za-z0-9+/]+=*$'
-        if re.match(base64_pattern, data.replace('\n', '').replace(' ', '')):
+        base64_pattern = r"^[A-Za-z0-9+/]+=*$"
+        if re.match(base64_pattern, data.replace("\n", "").replace(" ", "")):
             results.append("Possibly Base64 encoded")
             try:
                 import base64
-                decoded = base64.b64decode(data).decode('utf-8', errors='replace')
+
+                decoded = base64.b64decode(data).decode("utf-8", errors="replace")
                 results.append(f"  Decoded: {decoded[:100]}...")
             except (ValueError, UnicodeDecodeError):
                 pass
 
         # Check Hex
-        hex_pattern = r'^[0-9a-fA-F]+$'
+        hex_pattern = r"^[0-9a-fA-F]+$"
         cleaned = clean_hex(data)
         if re.match(hex_pattern, cleaned) and len(cleaned) % 2 == 0:
             results.append("Possibly Hex encoded")
             try:
-                decoded = bytes.fromhex(cleaned).decode('utf-8', errors='replace')
+                decoded = bytes.fromhex(cleaned).decode("utf-8", errors="replace")
                 results.append(f"  Decoded: {decoded[:100]}...")
             except ValueError:
                 pass
 
         # Check URL encoded
-        if '%' in data:
+        if "%" in data:
             results.append("Possibly URL encoded")
             try:
                 decoded = urllib.parse.unquote(data)
@@ -212,11 +218,11 @@ class MiscTools:
                 pass
 
         # Check Binary
-        if re.match(r'^[01\s]+$', data):
+        if re.match(r"^[01\s]+$", data):
             results.append("Possibly Binary encoded")
             try:
-                bits = data.replace(' ', '')
-                decoded = ''.join(chr(int(bits[i:i+8], 2)) for i in range(0, len(bits), 8))
+                bits = data.replace(" ", "")
+                decoded = "".join(chr(int(bits[i : i + 8], 2)) for i in range(0, len(bits), 8))
                 results.append(f"  Decoded: {decoded[:100]}...")
             except (ValueError, IndexError):
                 pass
@@ -225,7 +231,7 @@ class MiscTools:
         if data.isalpha():
             results.append("Alphabetic only - possibly ROT13/Caesar cipher")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Math Operations ===
 
@@ -247,20 +253,20 @@ class MiscTools:
 
     def reverse_words(self, text: str) -> str:
         """Reverse word order"""
-        return ' '.join(text.split()[::-1])
+        return " ".join(text.split()[::-1])
 
     def char_swap(self, text: str) -> str:
         """Swap adjacent characters"""
         result = list(text)
         for i in range(0, len(result) - 1, 2):
             result[i], result[i + 1] = result[i + 1], result[i]
-        return ''.join(result)
+        return "".join(result)
 
     def remove_whitespace(self, text: str) -> str:
         """Remove all whitespace"""
-        return ''.join(text.split())
+        return "".join(text.split())
 
     def to_leetspeak(self, text: str) -> str:
         """Convert to leetspeak"""
-        leet = {'a': '4', 'e': '3', 'i': '1', 'o': '0', 's': '5', 't': '7', 'l': '1'}
-        return ''.join(leet.get(c.lower(), c) for c in text)
+        leet = {"a": "4", "e": "3", "i": "1", "o": "0", "s": "5", "t": "7", "l": "1"}
+        return "".join(leet.get(c.lower(), c) for c in text)

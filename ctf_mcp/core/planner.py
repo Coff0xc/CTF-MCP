@@ -15,12 +15,13 @@ logger = logging.getLogger("ctf-mcp.planner")
 
 class StepType(Enum):
     """Type of strategy step"""
-    TOOL = "tool"           # Call a CTF-MCP tool
-    ANALYZE = "analyze"     # Analyze output
-    EXTRACT = "extract"     # Extract flag from output
-    VALIDATE = "validate"   # Validate result
-    REMOTE = "remote"       # Remote interaction
-    MANUAL = "manual"       # Requires manual intervention
+
+    TOOL = "tool"  # Call a CTF-MCP tool
+    ANALYZE = "analyze"  # Analyze output
+    EXTRACT = "extract"  # Extract flag from output
+    VALIDATE = "validate"  # Validate result
+    REMOTE = "remote"  # Remote interaction
+    MANUAL = "manual"  # Requires manual intervention
 
 
 @dataclass
@@ -38,6 +39,7 @@ class StrategyStep:
         on_failure: Next step index on failure (or None to continue)
         timeout: Step-specific timeout in seconds
     """
+
     step_type: StepType
     tool_name: Optional[str] = None
     params: dict[str, Any] = field(default_factory=dict)
@@ -70,6 +72,7 @@ class SolvingStrategy:
         requirements: Required tools/capabilities
         estimated_time: Estimated time in seconds
     """
+
     name: str
     description: str = ""
     challenge_types: list[ChallengeType] = field(default_factory=list)
@@ -134,7 +137,11 @@ class SolvingPlanner:
         # Sort by priority (descending)
         strategies.sort(key=lambda s: s.priority, reverse=True)
 
-        logger.info("Generated %d strategies for types: %s", len(strategies), [t.value for t in challenge_types])
+        logger.info(
+            "Generated %d strategies for types: %s",
+            len(strategies),
+            [t.value for t in challenge_types],
+        )
 
         return strategies
 
@@ -427,7 +434,11 @@ class SolvingPlanner:
                     StrategyStep(
                         step_type=StepType.TOOL,
                         tool_name="pwn_format_string",
-                        params={"target_addr": "{got_addr}", "value": "{system}", "offset": "{offset}"},
+                        params={
+                            "target_addr": "{got_addr}",
+                            "value": "{system}",
+                            "offset": "{offset}",
+                        },
                         description="Generate write payload",
                         depends_on=[0],
                     ),

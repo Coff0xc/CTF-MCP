@@ -4,7 +4,6 @@ Agent Memory
 Manages conversation history and context for the ReAct agent.
 """
 
-import json
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -18,6 +17,7 @@ logger = logging.getLogger("ctf-mcp.llm.agent.memory")
 @dataclass
 class ConversationTurn:
     """A single turn in the conversation"""
+
     role: str
     content: str
     timestamp: datetime = field(default_factory=datetime.now)
@@ -49,15 +49,17 @@ class ConversationHistory:
 
     def add(self, role: str, content: str, **metadata) -> None:
         """Add a new turn to the history"""
-        self._turns.append(ConversationTurn(
-            role=role,
-            content=content,
-            metadata=metadata,
-        ))
+        self._turns.append(
+            ConversationTurn(
+                role=role,
+                content=content,
+                metadata=metadata,
+            )
+        )
 
         # Trim if exceeds max
         if len(self._turns) > self.max_turns:
-            self._turns = self._turns[-self.max_turns:]
+            self._turns = self._turns[-self.max_turns :]
 
     def add_message(self, message: Message) -> None:
         """Add a Message object to the history"""
@@ -78,9 +80,7 @@ class ConversationHistory:
 
         # Add summary if available
         if self._summary and last_n and len(self._turns) > last_n:
-            messages.append(Message.system(
-                f"Previous conversation summary:\n{self._summary}"
-            ))
+            messages.append(Message.system(f"Previous conversation summary:\n{self._summary}"))
 
         for turn in turns:
             messages.append(Message(role=turn.role, content=turn.content))
@@ -127,6 +127,7 @@ class ConversationHistory:
 @dataclass
 class ChallengeContext:
     """Context about the current CTF challenge"""
+
     description: str = ""
     category: str = ""
     files: list[str] = field(default_factory=list)

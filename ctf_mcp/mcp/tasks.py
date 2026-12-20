@@ -6,20 +6,20 @@ Task creation, tracking, cancellation, and status reporting
 import asyncio
 import inspect
 import logging
-import time
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
-from typing import Any, Callable, Optional, Coroutine
-from concurrent.futures import ThreadPoolExecutor
-import threading
+from typing import Any, Callable, Coroutine, Optional
 
 logger = logging.getLogger("ctf-mcp.mcp.tasks")
 
 
 class TaskState(Enum):
     """Task execution state"""
+
     PENDING = auto()
     RUNNING = auto()
     COMPLETED = auto()
@@ -30,6 +30,7 @@ class TaskState(Enum):
 
 class TaskPriority(Enum):
     """Task priority levels"""
+
     LOW = 1
     NORMAL = 2
     HIGH = 3
@@ -39,6 +40,7 @@ class TaskPriority(Enum):
 @dataclass
 class TaskProgress:
     """Task progress information"""
+
     current: int = 0
     total: int = 100
     message: str = ""
@@ -55,6 +57,7 @@ class TaskProgress:
 @dataclass
 class Task:
     """Long-running task representation"""
+
     id: str
     name: str
     state: TaskState = TaskState.PENDING
@@ -83,8 +86,12 @@ class Task:
 
     @property
     def is_complete(self) -> bool:
-        return self.state in (TaskState.COMPLETED, TaskState.FAILED,
-                              TaskState.CANCELLED, TaskState.TIMEOUT)
+        return self.state in (
+            TaskState.COMPLETED,
+            TaskState.FAILED,
+            TaskState.CANCELLED,
+            TaskState.TIMEOUT,
+        )
 
     def cancel(self) -> bool:
         """Request task cancellation"""
@@ -216,7 +223,7 @@ class TaskManager:
             try:
                 # Check if function accepts 'task' parameter before passing it
                 sig = inspect.signature(func)
-                if 'task' in sig.parameters:
+                if "task" in sig.parameters:
                     result = func(*args, task=task, **kwargs)
                 else:
                     result = func(*args, **kwargs)
@@ -258,10 +265,7 @@ class TaskManager:
         task.started_at = datetime.now()
 
         try:
-            result = await asyncio.wait_for(
-                coro,
-                timeout=task.timeout
-            )
+            result = await asyncio.wait_for(coro, timeout=task.timeout)
             task.result = result
             task.state = TaskState.COMPLETED
 

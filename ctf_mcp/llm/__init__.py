@@ -32,16 +32,21 @@ Example usage:
 
 from .config import LLMConfig, get_llm_config, set_llm_config
 
+
 # Lazy imports to avoid import errors when dependencies not installed
 def get_react_agent():
     """Get ReActAgent class (lazy import)"""
     from .agent.react import ReActAgent
+
     return ReActAgent
+
 
 def get_enhanced_orchestrator():
     """Get EnhancedOrchestrator class (lazy import)"""
     from .integration.enhanced_orchestrator import EnhancedOrchestrator
+
     return EnhancedOrchestrator
+
 
 __all__ = [
     "LLMConfig",

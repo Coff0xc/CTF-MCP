@@ -1,7 +1,6 @@
 """Helper utilities for CTF-MCP"""
 
 import base64
-import binascii
 from typing import Union
 
 
@@ -87,22 +86,23 @@ def rot_n(text: str, n: int = 13) -> str:
     result = []
     for char in text:
         if char.isalpha():
-            base = ord('A') if char.isupper() else ord('a')
+            base = ord("A") if char.isupper() else ord("a")
             result.append(chr((ord(char) - base + n) % 26 + base))
         else:
             result.append(char)
-    return ''.join(result)
+    return "".join(result)
 
 
 def find_flag(text: str, prefix: str = "flag") -> list[str]:
     """Find flags in text with common formats"""
     import re
+
     patterns = [
         rf"{prefix}\{{[^}}]+\}}",  # flag{...}
-        rf"{prefix}\[[^\]]+\]",     # flag[...]
-        rf"{prefix}\([^)]+\)",      # flag(...)
-        r"CTF\{[^}]+\}",            # CTF{...}
-        r"FLAG\{[^}]+\}",           # FLAG{...}
+        rf"{prefix}\[[^\]]+\]",  # flag[...]
+        rf"{prefix}\([^)]+\)",  # flag(...)
+        r"CTF\{[^}]+\}",  # CTF{...}
+        r"FLAG\{[^}]+\}",  # FLAG{...}
     ]
     flags = []
     for pattern in patterns:
@@ -139,7 +139,7 @@ def integer_nth_root(n: int, k: int) -> tuple[int, bool]:
         guess = next_guess
 
     # Check exact match and neighbors
-    if guess ** k == n:
+    if guess**k == n:
         return guess, True
     if (guess + 1) ** k == n:
         return guess + 1, True

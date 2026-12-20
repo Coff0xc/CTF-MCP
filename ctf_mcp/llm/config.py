@@ -5,13 +5,14 @@ Supports multiple LLM providers with environment-based configuration.
 """
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
 
 class LLMProvider(Enum):
     """Supported LLM providers"""
+
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     OLLAMA = "ollama"
@@ -33,6 +34,7 @@ class LLMConfig:
         timeout: Request timeout in seconds
         max_retries: Maximum retry attempts on failure
     """
+
     provider: str = "openai"
     model: str = "gpt-4o"
     api_key: Optional[str] = None

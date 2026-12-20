@@ -3,14 +3,13 @@ Pwntools Adapter
 Interface for pwntools library (binary exploitation)
 """
 
-import re
 import sys
-from typing import Any, Optional
+from typing import Optional
 
-from .base import PythonLibraryAdapter, AdapterResult
+from .base import AdapterResult, PythonLibraryAdapter
 
 # Platform check
-IS_LINUX = sys.platform.startswith('linux')
+IS_LINUX = sys.platform.startswith("linux")
 
 
 class PwntoolsAdapter(PythonLibraryAdapter):
@@ -50,6 +49,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
     def _get_version(self) -> Optional[str]:
         try:
             import pwn
+
             return pwn.__version__
         except Exception:
             return None
@@ -59,6 +59,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
         if self._pwn is None:
             try:
                 import pwn
+
                 self._pwn = pwn
                 self._context = pwn.context
             except ImportError:
@@ -66,10 +67,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
         return self._pwn
 
     def set_context(
-        self,
-        arch: str = "amd64",
-        os: str = "linux",
-        log_level: str = "warning"
+        self, arch: str = "amd64", os: str = "linux", log_level: str = "warning"
     ) -> bool:
         """
         Set pwntools context.
@@ -171,11 +169,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
 
         return result
 
-    def find_gadgets(
-        self,
-        binary_path: str,
-        gadget_type: str = "all"
-    ) -> AdapterResult:
+    def find_gadgets(self, binary_path: str, gadget_type: str = "all") -> AdapterResult:
         """
         Find ROP gadgets in binary.
 
@@ -202,16 +196,16 @@ class PwntoolsAdapter(PythonLibraryAdapter):
             # Get specific gadget types
             if gadget_type in ["all", "ret"]:
                 try:
-                    ret = rop.find_gadget(['ret'])
+                    ret = rop.find_gadget(["ret"])
                     if ret:
                         gadgets.append(f"ret: {hex(ret[0])}")
                 except Exception:
                     pass
 
             if gadget_type in ["all", "pop"]:
-                for reg in ['rdi', 'rsi', 'rdx', 'rcx', 'rax', 'rbx']:
+                for reg in ["rdi", "rsi", "rdx", "rcx", "rax", "rbx"]:
                     try:
-                        gadget = rop.find_gadget([f'pop {reg}', 'ret'])
+                        gadget = rop.find_gadget([f"pop {reg}", "ret"])
                         if gadget:
                             gadgets.append(f"pop {reg}; ret: {hex(gadget[0])}")
                     except Exception:
@@ -219,10 +213,10 @@ class PwntoolsAdapter(PythonLibraryAdapter):
 
             if gadget_type in ["all", "syscall"]:
                 try:
-                    syscall = rop.find_gadget(['syscall', 'ret'])
+                    syscall = rop.find_gadget(["syscall", "ret"])
                     if syscall:
                         gadgets.append(f"syscall; ret: {hex(syscall[0])}")
-                    syscall = rop.find_gadget(['syscall'])
+                    syscall = rop.find_gadget(["syscall"])
                     if syscall:
                         gadgets.append(f"syscall: {hex(syscall[0])}")
                 except Exception:
@@ -237,11 +231,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
 
         return result
 
-    def generate_rop_chain(
-        self,
-        binary_path: str,
-        chain_type: str = "execve"
-    ) -> AdapterResult:
+    def generate_rop_chain(self, binary_path: str, chain_type: str = "execve") -> AdapterResult:
         """
         Generate a ROP chain.
 
@@ -266,30 +256,30 @@ class PwntoolsAdapter(PythonLibraryAdapter):
             if chain_type == "execve":
                 # Try to build execve("/bin/sh", NULL, NULL) chain
                 try:
-                    binsh = next(elf.search(b'/bin/sh\x00'), None)
+                    binsh = next(elf.search(b"/bin/sh\x00"), None)
                     if binsh:
                         rop.execve(binsh, 0, 0)
                 except Exception:
                     # Fallback: try system("/bin/sh")
                     try:
-                        binsh = next(elf.search(b'/bin/sh\x00'), None)
+                        binsh = next(elf.search(b"/bin/sh\x00"), None)
                         if binsh:
-                            rop.call('system', [binsh])
+                            rop.call("system", [binsh])
                     except Exception:
                         pass
 
             elif chain_type == "system":
                 try:
-                    bin_sh = next(elf.search(b'/bin/sh\x00'), None)
+                    bin_sh = next(elf.search(b"/bin/sh\x00"), None)
                     if bin_sh:
-                        rop.call('system', [bin_sh])
+                        rop.call("system", [bin_sh])
                 except Exception:
                     pass
 
             elif chain_type == "mprotect":
                 # Make stack executable
                 try:
-                    rop.call('mprotect', [elf.bss(), 0x1000, 7])  # RWX
+                    rop.call("mprotect", [elf.bss(), 0x1000, 7])  # RWX
                 except Exception:
                     pass
 
@@ -310,11 +300,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
 
         return result
 
-    def generate_shellcode(
-        self,
-        arch: str = "amd64",
-        shellcode_type: str = "sh"
-    ) -> AdapterResult:
+    def generate_shellcode(self, arch: str = "amd64", shellcode_type: str = "sh") -> AdapterResult:
         """
         Generate shellcode.
 
@@ -335,14 +321,14 @@ class PwntoolsAdapter(PythonLibraryAdapter):
         try:
             # Use attribute assignment, not function call
             pwn.context.arch = arch
-            pwn.context.os = 'linux'
+            pwn.context.os = "linux"
 
             if shellcode_type == "sh":
                 shellcode = pwn.shellcraft.sh()
             elif shellcode_type == "cat_flag":
-                shellcode = pwn.shellcraft.cat('/flag')
+                shellcode = pwn.shellcraft.cat("/flag")
             elif shellcode_type == "read_flag":
-                shellcode = pwn.shellcraft.cat('/flag.txt')
+                shellcode = pwn.shellcraft.cat("/flag.txt")
             else:
                 shellcode = pwn.shellcraft.sh()
 
@@ -363,12 +349,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
 
         return result
 
-    def create_remote(
-        self,
-        host: str,
-        port: int,
-        timeout: float = 10.0
-    ) -> AdapterResult:
+    def create_remote(self, host: str, port: int, timeout: float = 10.0) -> AdapterResult:
         """
         Create a remote connection.
 
@@ -392,7 +373,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
             # Read initial banner if any
             try:
                 banner = conn.recvrepeat(timeout=1)
-                result.output = banner.decode('utf-8', errors='ignore')
+                result.output = banner.decode("utf-8", errors="ignore")
             except Exception:
                 result.output = "Connected successfully"
 
@@ -462,7 +443,7 @@ class PwntoolsAdapter(PythonLibraryAdapter):
 
         try:
             # Parse hex value
-            if value.startswith('0x'):
+            if value.startswith("0x"):
                 int_val = int(value, 16)
             else:
                 int_val = int(value)

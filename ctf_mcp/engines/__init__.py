@@ -3,13 +3,13 @@ CTF-MCP Solving Engines
 Specialized engines for each challenge category
 """
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 from .crypto_engine import CryptoEngine
-from .web_engine import WebEngine
-from .pwn_engine import PwnEngine
-from .reverse_engine import ReverseEngine
 from .forensics_engine import ForensicsEngine
 from .misc_engine import MiscEngine
+from .pwn_engine import PwnEngine
+from .reverse_engine import ReverseEngine
+from .web_engine import WebEngine
 
 __all__ = [
     # Base

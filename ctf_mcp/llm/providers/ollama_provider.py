@@ -6,9 +6,12 @@ Supports local Ollama models for offline/private CTF solving.
 
 import json
 import logging
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, AsyncIterator, Optional
 
 from .base import LLMProviderBase, LLMResponse, Message, ToolCall
+
+if TYPE_CHECKING:
+    from ..config import LLMConfig
 
 logger = logging.getLogger("ctf-mcp.llm.ollama")
 
@@ -41,10 +44,7 @@ class OllamaProvider(LLMProviderBase):
             try:
                 import httpx
             except ImportError:
-                raise ImportError(
-                    "httpx package not installed. "
-                    "Install with: pip install httpx"
-                )
+                raise ImportError("httpx package not installed. " "Install with: pip install httpx")
 
             self._client = httpx.AsyncClient(
                 base_url=self.config.base_url,
@@ -54,10 +54,7 @@ class OllamaProvider(LLMProviderBase):
         return self._client
 
     async def complete(
-        self,
-        messages: list[Message],
-        tools: Optional[list[dict]] = None,
-        **kwargs
+        self, messages: list[Message], tools: Optional[list[dict]] = None, **kwargs
     ) -> LLMResponse:
         """
         Generate a completion using Ollama API.
@@ -83,7 +80,7 @@ class OllamaProvider(LLMProviderBase):
             "options": {
                 "temperature": self.config.temperature,
                 "num_predict": self.config.max_tokens,
-            }
+            },
         }
 
         # Add tools if provided (Ollama 0.1.44+ supports tools)
@@ -103,11 +100,7 @@ class OllamaProvider(LLMProviderBase):
             self.logger.error("Ollama API error: %s", e)
             raise
 
-    async def stream(
-        self,
-        messages: list[Message],
-        **kwargs
-    ) -> AsyncIterator[str]:
+    async def stream(self, messages: list[Message], **kwargs) -> AsyncIterator[str]:
         """
         Stream a completion from Ollama.
 
@@ -124,7 +117,7 @@ class OllamaProvider(LLMProviderBase):
             "options": {
                 "temperature": self.config.temperature,
                 "num_predict": self.config.max_tokens,
-            }
+            },
         }
 
         try:
@@ -151,10 +144,12 @@ class OllamaProvider(LLMProviderBase):
         formatted = []
         for tool in tools:
             if "type" not in tool:
-                formatted.append({
-                    "type": "function",
-                    "function": tool,
-                })
+                formatted.append(
+                    {
+                        "type": "function",
+                        "function": tool,
+                    }
+                )
             else:
                 formatted.append(tool)
         return formatted
@@ -168,11 +163,13 @@ class OllamaProvider(LLMProviderBase):
         tool_calls = []
         if "tool_calls" in message:
             for tc in message["tool_calls"]:
-                tool_calls.append(ToolCall(
-                    id=tc.get("id", f"call_{len(tool_calls)}"),
-                    name=tc.get("function", {}).get("name", ""),
-                    arguments=json.dumps(tc.get("function", {}).get("arguments", {})),
-                ))
+                tool_calls.append(
+                    ToolCall(
+                        id=tc.get("id", f"call_{len(tool_calls)}"),
+                        name=tc.get("function", {}).get("name", ""),
+                        arguments=json.dumps(tc.get("function", {}).get("arguments", {})),
+                    )
+                )
 
         # Extract token counts
         usage = {}
@@ -181,7 +178,9 @@ class OllamaProvider(LLMProviderBase):
         if "eval_count" in data:
             usage["completion_tokens"] = data["eval_count"]
         if usage:
-            usage["total_tokens"] = usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
+            usage["total_tokens"] = usage.get("prompt_tokens", 0) + usage.get(
+                "completion_tokens", 0
+            )
 
         return LLMResponse(
             content=content,
@@ -207,8 +206,7 @@ class OllamaProvider(LLMProviderBase):
                 available = any(m.startswith(model_base) for m in models)
                 if not available:
                     self.logger.warning(
-                        "Model '%s' not found. Available: %s",
-                        self.config.model, models[:5]
+                        "Model '%s' not found. Available: %s", self.config.model, models[:5]
                     )
                     return False
 

@@ -3,13 +3,14 @@ Timeout utilities for CTF-MCP
 Provides timeout mechanisms for long-running operations
 """
 
-import signal
 import functools
-from typing import Callable, Any, Optional
+import signal
+from typing import Any, Callable, Optional
 
 
 class TimeoutError(Exception):
     """Custom timeout exception"""
+
     pass
 
 
@@ -31,11 +32,12 @@ def timeout(seconds: int = 30, error_message: Optional[str] = None):
         This uses SIGALRM which is not available on Windows.
         On Windows, this decorator will not enforce timeouts.
     """
+
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs) -> Any:
             # Check if signal.SIGALRM is available (Unix-like systems)
-            if not hasattr(signal, 'SIGALRM'):
+            if not hasattr(signal, "SIGALRM"):
                 # Windows or other platforms without SIGALRM
                 # Just execute the function without timeout
                 return func(*args, **kwargs)
@@ -58,6 +60,7 @@ def timeout(seconds: int = 30, error_message: Optional[str] = None):
             return result
 
         return wrapper
+
     return decorator
 
 
@@ -77,7 +80,7 @@ class TimeoutContext:
         self.old_handler = None
 
     def __enter__(self):
-        if not hasattr(signal, 'SIGALRM'):
+        if not hasattr(signal, "SIGALRM"):
             return self
 
         def timeout_handler(signum, frame):
@@ -88,7 +91,7 @@ class TimeoutContext:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if hasattr(signal, 'SIGALRM'):
+        if hasattr(signal, "SIGALRM"):
             signal.alarm(0)
             if self.old_handler:
                 signal.signal(signal.SIGALRM, self.old_handler)

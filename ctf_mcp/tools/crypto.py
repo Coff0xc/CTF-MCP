@@ -6,34 +6,44 @@ Classical ciphers, modern cryptography, and cryptanalysis tools
 import base64
 import hashlib
 import string
-import struct
-import itertools
 from collections import Counter
-from typing import Union, List, Tuple, Optional
 from math import gcd, isqrt, log2
 
-from ..utils.security import dangerous_operation, RiskLevel
-from ..utils.helpers import rot_n as _rot_n, hex_to_bytes as _hex_to_bytes, clean_hex, integer_nth_root
+from ..utils.helpers import hex_to_bytes as _hex_to_bytes
+from ..utils.helpers import (
+    integer_nth_root,
+)
+from ..utils.helpers import rot_n as _rot_n
+from ..utils.security import RiskLevel, dangerous_operation
 
 # Try to import optional crypto libraries
 try:
-    from Crypto.Util.number import inverse, long_to_bytes, bytes_to_long
-    from Crypto.PublicKey import RSA
-    from Crypto.Cipher import AES, DES, DES3, ARC4
+    from Crypto.Cipher import AES, ARC4, DES, DES3  # noqa: F401  (availability probe)
+    from Crypto.PublicKey import RSA  # noqa: F401  (availability probe)
+    from Crypto.Util.number import bytes_to_long, inverse, long_to_bytes  # noqa: F401
     from Crypto.Util.Padding import pad, unpad
+
     PYCRYPTODOME_AVAILABLE = True
 except ImportError:
     PYCRYPTODOME_AVAILABLE = False
 
 try:
     import gmpy2
+
     GMPY2_AVAILABLE = True
 except ImportError:
     GMPY2_AVAILABLE = False
 
 try:
-    from sympy import factorint, isprime, sqrt, continued_fraction_periodic, Integer
-    from sympy import Rational
+    from sympy import (  # noqa: F401  (availability probe)
+        Integer,
+        Rational,
+        continued_fraction_periodic,
+        factorint,
+        isprime,
+        sqrt,
+    )
+
     SYMPY_AVAILABLE = True
 except ImportError:
     SYMPY_AVAILABLE = False
@@ -49,11 +59,32 @@ class CryptoTools:
 
     # English letter frequency (for frequency analysis)
     ENGLISH_FREQ = {
-        'e': 12.7, 't': 9.1, 'a': 8.2, 'o': 7.5, 'i': 7.0,
-        'n': 6.7, 's': 6.3, 'h': 6.1, 'r': 6.0, 'd': 4.3,
-        'l': 4.0, 'c': 2.8, 'u': 2.8, 'm': 2.4, 'w': 2.4,
-        'f': 2.2, 'g': 2.0, 'y': 2.0, 'p': 1.9, 'b': 1.5,
-        'v': 1.0, 'k': 0.8, 'j': 0.15, 'x': 0.15, 'q': 0.10, 'z': 0.07
+        "e": 12.7,
+        "t": 9.1,
+        "a": 8.2,
+        "o": 7.5,
+        "i": 7.0,
+        "n": 6.7,
+        "s": 6.3,
+        "h": 6.1,
+        "r": 6.0,
+        "d": 4.3,
+        "l": 4.0,
+        "c": 2.8,
+        "u": 2.8,
+        "m": 2.4,
+        "w": 2.4,
+        "f": 2.2,
+        "g": 2.0,
+        "y": 2.0,
+        "p": 1.9,
+        "b": 1.5,
+        "v": 1.0,
+        "k": 0.8,
+        "j": 0.15,
+        "x": 0.15,
+        "q": 0.10,
+        "z": 0.07,
     }
 
     def get_tools(self) -> dict[str, str]:
@@ -132,12 +163,12 @@ class CryptoTools:
         """Base64 decode"""
         try:
             # Handle URL-safe base64
-            data = data.replace('-', '+').replace('_', '/')
+            data = data.replace("-", "+").replace("_", "/")
             # Add padding if needed
             padding = 4 - len(data) % 4
             if padding != 4:
-                data += '=' * padding
-            return base64.b64decode(data).decode('utf-8', errors='replace')
+                data += "=" * padding
+            return base64.b64decode(data).decode("utf-8", errors="replace")
         except Exception as e:
             return f"Decode error: {e}"
 
@@ -148,7 +179,7 @@ class CryptoTools:
     def base32_decode(self, data: str) -> str:
         """Base32 decode"""
         try:
-            return base64.b32decode(data).decode('utf-8', errors='replace')
+            return base64.b32decode(data).decode("utf-8", errors="replace")
         except Exception as e:
             return f"Decode error: {e}"
 
@@ -168,7 +199,7 @@ class CryptoTools:
         for shift in range(26):
             decrypted = self.rot_n(text, shift)
             results.append(f"Shift {shift:2d}: {decrypted}")
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def vigenere(self, text: str, key: str, decrypt: bool = False) -> str:
         """Vigenere cipher encrypt/decrypt"""
@@ -178,16 +209,16 @@ class CryptoTools:
 
         for char in text:
             if char.isalpha():
-                shift = ord(key[key_index % len(key)]) - ord('A')
+                shift = ord(key[key_index % len(key)]) - ord("A")
                 if decrypt:
                     shift = -shift
-                base = ord('A') if char.isupper() else ord('a')
+                base = ord("A") if char.isupper() else ord("a")
                 result.append(chr((ord(char) - base + shift) % 26 + base))
                 key_index += 1
             else:
                 result.append(char)
 
-        return ''.join(result)
+        return "".join(result)
 
     def atbash(self, text: str) -> str:
         """Atbash cipher (A=Z, B=Y, ...)"""
@@ -195,12 +226,12 @@ class CryptoTools:
         for char in text:
             if char.isalpha():
                 if char.isupper():
-                    result.append(chr(ord('Z') - (ord(char) - ord('A'))))
+                    result.append(chr(ord("Z") - (ord(char) - ord("A"))))
                 else:
-                    result.append(chr(ord('z') - (ord(char) - ord('a'))))
+                    result.append(chr(ord("z") - (ord(char) - ord("a"))))
             else:
                 result.append(char)
-        return ''.join(result)
+        return "".join(result)
 
     def affine(self, text: str, a: int, b: int, decrypt: bool = False) -> str:
         """Affine cipher: E(x) = (ax + b) mod 26"""
@@ -211,7 +242,7 @@ class CryptoTools:
             a_inv = pow(a, -1, 26)
             for char in text:
                 if char.isalpha():
-                    base = ord('A') if char.isupper() else ord('a')
+                    base = ord("A") if char.isupper() else ord("a")
                     x = ord(char) - base
                     decrypted = (a_inv * (x - b)) % 26
                     result.append(chr(decrypted + base))
@@ -220,14 +251,14 @@ class CryptoTools:
         else:
             for char in text:
                 if char.isalpha():
-                    base = ord('A') if char.isupper() else ord('a')
+                    base = ord("A") if char.isupper() else ord("a")
                     x = ord(char) - base
                     encrypted = (a * x + b) % 26
                     result.append(chr(encrypted + base))
                 else:
                     result.append(char)
 
-        return ''.join(result)
+        return "".join(result)
 
     # === XOR ===
 
@@ -239,7 +270,9 @@ class CryptoTools:
             data_bytes = data.encode()
 
         key_bytes = key.encode() if not input_hex else _hex_to_bytes(key)
-        result = bytes(a ^ b for a, b in zip(data_bytes, key_bytes * (len(data_bytes) // len(key_bytes) + 1)))
+        result = bytes(
+            a ^ b for a, b in zip(data_bytes, key_bytes * (len(data_bytes) // len(key_bytes) + 1))
+        )
 
         # Try to decode as string, otherwise return hex
         try:
@@ -249,7 +282,7 @@ class CryptoTools:
 
     @dangerous_operation(
         risk_level=RiskLevel.MEDIUM,
-        description="XOR bruteforce can be used to break weak encryption"
+        description="XOR bruteforce can be used to break weak encryption",
     )
     def xor_single_byte_bruteforce(self, data: str, input_hex: bool = True) -> str:
         """Bruteforce single-byte XOR"""
@@ -262,9 +295,9 @@ class CryptoTools:
         for key in range(256):
             decrypted = bytes(b ^ key for b in data_bytes)
             try:
-                decoded = decrypted.decode('ascii')
+                decoded = decrypted.decode("ascii")
                 if decoded.isprintable():
-                    score = sum(1 for c in decoded.lower() if c in 'etaoinshrdlu ')
+                    score = sum(1 for c in decoded.lower() if c in "etaoinshrdlu ")
                     results.append((score, key, decoded))
             except UnicodeDecodeError:
                 pass
@@ -273,7 +306,7 @@ class CryptoTools:
         output = []
         for score, key, text in results[:10]:
             output.append(f"Key 0x{key:02x} ({key:3d}): {text[:50]}...")
-        return '\n'.join(output)
+        return "\n".join(output)
 
     # === Hashing ===
 
@@ -297,7 +330,7 @@ class CryptoTools:
         results = []
         for algo in ["md5", "sha1", "sha256", "sha512"]:
             results.append(self.hash_data(data, algo))
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === RSA ===
 
@@ -313,10 +346,10 @@ class CryptoTools:
         for p in small_primes:
             if n % p == 0:
                 q = n // p
-                results.append(f"[!] Found small factor!")
+                results.append("[!] Found small factor!")
                 results.append(f"p = {p}")
                 results.append(f"q = {q}")
-                return '\n'.join(results)
+                return "\n".join(results)
 
         # Check if n is a perfect square (p = q)
         if GMPY2_AVAILABLE:
@@ -324,16 +357,16 @@ class CryptoTools:
             if sqrt_n * sqrt_n == n:
                 results.append("[!] N is a perfect square!")
                 results.append(f"p = q = {sqrt_n}")
-                return '\n'.join(results)
+                return "\n".join(results)
 
         # Try Fermat factorization for close primes
         results.append("Trying Fermat factorization...")
         p, q = self._fermat_factor(n)
         if p and q:
-            results.append(f"[!] Fermat factorization successful!")
+            results.append("[!] Fermat factorization successful!")
             results.append(f"p = {p}")
             results.append(f"q = {q}")
-            return '\n'.join(results)
+            return "\n".join(results)
 
         # Use sympy for factorization (might be slow for large n)
         if SYMPY_AVAILABLE and n.bit_length() < 80:
@@ -341,14 +374,14 @@ class CryptoTools:
             factors = factorint(n)
             if len(factors) == 2:
                 primes = list(factors.keys())
-                results.append(f"[!] Factorization successful!")
+                results.append("[!] Factorization successful!")
                 results.append(f"p = {primes[0]}")
                 results.append(f"q = {primes[1]}")
-                return '\n'.join(results)
+                return "\n".join(results)
 
         results.append("[-] Could not factor N automatically")
         results.append("Try: factordb.com, RsaCtfTool, or Cado-NFS")
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def _fermat_factor(self, n: int, max_iterations: int = FERMAT_MAX_ITERATIONS) -> tuple:
         """Fermat factorization for close primes"""
@@ -401,14 +434,14 @@ class CryptoTools:
                 try:
                     hex_str = hex(m)[2:]
                     if len(hex_str) % 2:
-                        hex_str = '0' + hex_str
+                        hex_str = "0" + hex_str
                     plaintext = bytes.fromhex(hex_str)
                     results.append(f"m (bytes) = {plaintext}")
                     results.append(f"m (string) = {plaintext.decode('utf-8', errors='replace')}")
                 except (ValueError, OverflowError):
                     pass
 
-            return '\n'.join(results)
+            return "\n".join(results)
 
         except Exception as ex:
             return f"Decryption error: {ex}"
@@ -448,13 +481,13 @@ class CryptoTools:
         try:
             hex_str = hex(m)[2:]
             if len(hex_str) % 2:
-                hex_str = '0' + hex_str
+                hex_str = "0" + hex_str
             plaintext = bytes.fromhex(hex_str)
             results.append(f"m (string) = {plaintext.decode('utf-8', errors='replace')}")
         except (ValueError, OverflowError):
             pass
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Frequency Analysis ===
 
@@ -475,20 +508,25 @@ class CryptoTools:
 
         for letter, count in sorted_freq:
             percentage = (count / total) * 100
-            bar = '█' * int(percentage / 2)
+            bar = "█" * int(percentage / 2)
             results.append(f"{letter.upper()}: {count:4d} ({percentage:5.2f}%) {bar}")
 
         results.append("")
         results.append("Most common letters in English: E T A O I N S H R D L U")
-        results.append("Most common in ciphertext: " + ' '.join(l.upper() for l, _ in sorted_freq[:12]))
+        results.append(
+            "Most common in ciphertext: "
+            + " ".join(letter.upper() for letter, _ in sorted_freq[:12])
+        )
 
         # Suggest possible Caesar shift
         if sorted_freq:
             most_common = sorted_freq[0][0]
-            suggested_shift = (ord(most_common) - ord('e')) % 26
-            results.append(f"\nIf Caesar cipher with 'E' -> '{most_common.upper()}', shift = {suggested_shift}")
+            suggested_shift = (ord(most_common) - ord("e")) % 26
+            results.append(
+                f"\nIf Caesar cipher with 'E' -> '{most_common.upper()}', shift = {suggested_shift}"
+            )
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def index_of_coincidence(self, text: str) -> str:
         """Calculate Index of Coincidence"""
@@ -515,13 +553,13 @@ class CryptoTools:
         else:
             results.append("=> Likely polyalphabetic cipher (Vigenere, etc.)")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Additional Encoding Methods ===
 
     def base58_encode(self, data: str) -> str:
         """Base58 encode (Bitcoin alphabet)"""
-        alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+        alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
         data_bytes = data.encode()
 
         # Count leading zeros
@@ -533,24 +571,24 @@ class CryptoTools:
                 break
 
         # Convert to integer
-        num = int.from_bytes(data_bytes, 'big')
+        num = int.from_bytes(data_bytes, "big")
 
         # Convert to base58
-        result = ''
+        result = ""
         while num > 0:
             num, remainder = divmod(num, 58)
             result = alphabet[remainder] + result
 
-        return '1' * leading_zeros + result
+        return "1" * leading_zeros + result
 
     def base58_decode(self, data: str) -> str:
         """Base58 decode"""
-        alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+        alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
         # Count leading '1's
         leading_ones = 0
         for char in data:
-            if char == '1':
+            if char == "1":
                 leading_ones += 1
             else:
                 break
@@ -561,11 +599,11 @@ class CryptoTools:
             num = num * 58 + alphabet.index(char)
 
         # Convert to bytes
-        result = num.to_bytes((num.bit_length() + 7) // 8, 'big')
-        result = b'\x00' * leading_ones + result
+        result = num.to_bytes((num.bit_length() + 7) // 8, "big")
+        result = b"\x00" * leading_ones + result
 
         try:
-            return result.decode('utf-8', errors='replace')
+            return result.decode("utf-8", errors="replace")
         except (UnicodeDecodeError, ValueError):
             return result.hex()
 
@@ -576,11 +614,11 @@ class CryptoTools:
     def base85_decode(self, data: str) -> str:
         """Base85/ASCII85 decode"""
         try:
-            return base64.b85decode(data).decode('utf-8', errors='replace')
+            return base64.b85decode(data).decode("utf-8", errors="replace")
         except Exception as e:
             # Try a85 format
             try:
-                return base64.a85decode(data).decode('utf-8', errors='replace')
+                return base64.a85decode(data).decode("utf-8", errors="replace")
             except Exception:
                 return f"Decode error: {e}"
 
@@ -590,7 +628,7 @@ class CryptoTools:
         """Rail fence cipher"""
         if decrypt:
             # Decrypt
-            result = [''] * len(text)
+            result = [""] * len(text)
             rail_lengths = [0] * rails
 
             # Calculate length of each rail
@@ -606,7 +644,7 @@ class CryptoTools:
             pos = 0
             rails_data = []
             for length in rail_lengths:
-                rails_data.append(text[pos:pos + length])
+                rails_data.append(text[pos : pos + length])
                 pos += length
 
             # Read in zigzag
@@ -620,7 +658,7 @@ class CryptoTools:
                 if idx == rails - 1 or idx == 0:
                     direction = -direction
 
-            return ''.join(result)
+            return "".join(result)
         else:
             # Encrypt
             fence = [[] for _ in range(rails)]
@@ -633,7 +671,7 @@ class CryptoTools:
                 if rail == rails - 1 or rail == 0:
                     direction = -direction
 
-            return ''.join([''.join(rail) for rail in fence])
+            return "".join(["".join(rail) for rail in fence])
 
     def rail_fence_bruteforce(self, text: str, max_rails: int = 10) -> str:
         """Bruteforce rail fence cipher"""
@@ -641,48 +679,67 @@ class CryptoTools:
         for rails in range(2, min(max_rails + 1, len(text))):
             decrypted = self.rail_fence(text, rails, decrypt=True)
             results.append(f"Rails {rails:2d}: {decrypted}")
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def bacon(self, text: str, decrypt: bool = False) -> str:
         """Bacon cipher (5-bit binary)"""
         bacon_dict = {
-            'A': 'AAAAA', 'B': 'AAAAB', 'C': 'AAABA', 'D': 'AAABB',
-            'E': 'AABAA', 'F': 'AABAB', 'G': 'AABBA', 'H': 'AABBB',
-            'I': 'ABAAA', 'J': 'ABAAB', 'K': 'ABABA', 'L': 'ABABB',
-            'M': 'ABBAA', 'N': 'ABBAB', 'O': 'ABBBA', 'P': 'ABBBB',
-            'Q': 'BAAAA', 'R': 'BAAAB', 'S': 'BAABA', 'T': 'BAABB',
-            'U': 'BABAA', 'V': 'BABAB', 'W': 'BABBA', 'X': 'BABBB',
-            'Y': 'BBAAA', 'Z': 'BBAAB'
+            "A": "AAAAA",
+            "B": "AAAAB",
+            "C": "AAABA",
+            "D": "AAABB",
+            "E": "AABAA",
+            "F": "AABAB",
+            "G": "AABBA",
+            "H": "AABBB",
+            "I": "ABAAA",
+            "J": "ABAAB",
+            "K": "ABABA",
+            "L": "ABABB",
+            "M": "ABBAA",
+            "N": "ABBAB",
+            "O": "ABBBA",
+            "P": "ABBBB",
+            "Q": "BAAAA",
+            "R": "BAAAB",
+            "S": "BAABA",
+            "T": "BAABB",
+            "U": "BABAA",
+            "V": "BABAB",
+            "W": "BABBA",
+            "X": "BABBB",
+            "Y": "BBAAA",
+            "Z": "BBAAB",
         }
 
         if decrypt:
             # Normalize input
-            text = text.upper().replace('0', 'A').replace('1', 'B')
-            text = ''.join(c for c in text if c in 'AB')
+            text = text.upper().replace("0", "A").replace("1", "B")
+            text = "".join(c for c in text if c in "AB")
 
             reverse_dict = {v: k for k, v in bacon_dict.items()}
             result = []
             for i in range(0, len(text) - 4, 5):
-                chunk = text[i:i+5]
+                chunk = text[i : i + 5]
                 if chunk in reverse_dict:
                     result.append(reverse_dict[chunk])
                 else:
-                    result.append('?')
-            return ''.join(result)
+                    result.append("?")
+            return "".join(result)
         else:
             result = []
             for char in text.upper():
                 if char in bacon_dict:
                     result.append(bacon_dict[char])
-            return ' '.join(result)
+            return " ".join(result)
 
     def playfair(self, text: str, key: str, decrypt: bool = False) -> str:
         """Playfair cipher"""
         # Create the 5x5 key square
-        key = key.upper().replace('J', 'I')
-        key = ''.join(dict.fromkeys(key + string.ascii_uppercase.replace('J', '')))
+        key = key.upper().replace("J", "I")
+        key = "".join(dict.fromkeys(key + string.ascii_uppercase.replace("J", "")))
 
-        matrix = [list(key[i:i+5]) for i in range(0, 25, 5)]
+        matrix = [list(key[i : i + 5]) for i in range(0, 25, 5)]
 
         def find_position(char):
             for i, row in enumerate(matrix):
@@ -691,8 +748,8 @@ class CryptoTools:
             return None
 
         # Prepare text
-        text = text.upper().replace('J', 'I')
-        text = ''.join(c for c in text if c.isalpha())
+        text = text.upper().replace("J", "I")
+        text = "".join(c for c in text if c.isalpha())
 
         # Split into digraphs
         digraphs = []
@@ -702,13 +759,13 @@ class CryptoTools:
             if i + 1 < len(text):
                 b = text[i + 1]
                 if a == b:
-                    digraphs.append(a + 'X')
+                    digraphs.append(a + "X")
                     i += 1
                 else:
                     digraphs.append(a + b)
                     i += 2
             else:
-                digraphs.append(a + 'X')
+                digraphs.append(a + "X")
                 i += 1
 
         result = []
@@ -729,21 +786,21 @@ class CryptoTools:
             else:  # Rectangle
                 result.append(matrix[r1][c2] + matrix[r2][c1])
 
-        return ''.join(result)
+        return "".join(result)
 
     def hill_cipher(self, text: str, key: str, decrypt: bool = False) -> str:
         """Hill cipher with 2x2 matrix (key = 4 letters like 'GYBN')"""
         text = text.upper()
-        text = ''.join(c for c in text if c.isalpha())
+        text = "".join(c for c in text if c.isalpha())
         if len(text) % 2:
-            text += 'X'
+            text += "X"
 
         key = key.upper()
         if len(key) != 4:
             return "Key must be 4 letters for 2x2 matrix"
 
         # Convert key to matrix
-        k = [ord(c) - ord('A') for c in key]
+        k = [ord(c) - ord("A") for c in key]
         km = [[k[0], k[1]], [k[2], k[3]]]
 
         det = (km[0][0] * km[1][1] - km[0][1] * km[1][0]) % 26
@@ -764,65 +821,96 @@ class CryptoTools:
 
         result = []
         for i in range(0, len(text), 2):
-            p = [ord(text[i]) - ord('A'), ord(text[i+1]) - ord('A')]
-            c = [(matrix[0][0] * p[0] + matrix[0][1] * p[1]) % 26,
-                 (matrix[1][0] * p[0] + matrix[1][1] * p[1]) % 26]
-            result.append(chr(c[0] + ord('A')) + chr(c[1] + ord('A')))
+            p = [ord(text[i]) - ord("A"), ord(text[i + 1]) - ord("A")]
+            c = [
+                (matrix[0][0] * p[0] + matrix[0][1] * p[1]) % 26,
+                (matrix[1][0] * p[0] + matrix[1][1] * p[1]) % 26,
+            ]
+            result.append(chr(c[0] + ord("A")) + chr(c[1] + ord("A")))
 
-        return ''.join(result)
+        return "".join(result)
 
     def polybius(self, text: str, decrypt: bool = False) -> str:
         """Polybius square cipher (5x5, I=J)"""
-        square = 'ABCDEFGHIKLMNOPQRSTUVWXYZ'  # No J
+        square = "ABCDEFGHIKLMNOPQRSTUVWXYZ"  # No J
 
         if decrypt:
             # Input should be pairs of digits 11-55
-            text = ''.join(c for c in text if c.isdigit())
+            text = "".join(c for c in text if c.isdigit())
             result = []
             for i in range(0, len(text) - 1, 2):
                 row = int(text[i]) - 1
-                col = int(text[i+1]) - 1
+                col = int(text[i + 1]) - 1
                 if 0 <= row < 5 and 0 <= col < 5:
                     result.append(square[row * 5 + col])
-            return ''.join(result)
+            return "".join(result)
         else:
             result = []
-            text = text.upper().replace('J', 'I')
+            text = text.upper().replace("J", "I")
             for char in text:
                 if char in square:
                     idx = square.index(char)
                     result.append(f"{idx // 5 + 1}{idx % 5 + 1}")
-            return ' '.join(result)
+            return " ".join(result)
 
     def morse(self, text: str, decrypt: bool = False) -> str:
         """Morse code"""
         morse_dict = {
-            'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.',
-            'F': '..-.', 'G': '--.', 'H': '....', 'I': '..', 'J': '.---',
-            'K': '-.-', 'L': '.-..', 'M': '--', 'N': '-.', 'O': '---',
-            'P': '.--.', 'Q': '--.-', 'R': '.-.', 'S': '...', 'T': '-',
-            'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-', 'Y': '-.--',
-            'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
-            '3': '...--', '4': '....-', '5': '.....', '6': '-....',
-            '7': '--...', '8': '---..', '9': '----.', ' ': '/'
+            "A": ".-",
+            "B": "-...",
+            "C": "-.-.",
+            "D": "-..",
+            "E": ".",
+            "F": "..-.",
+            "G": "--.",
+            "H": "....",
+            "I": "..",
+            "J": ".---",
+            "K": "-.-",
+            "L": ".-..",
+            "M": "--",
+            "N": "-.",
+            "O": "---",
+            "P": ".--.",
+            "Q": "--.-",
+            "R": ".-.",
+            "S": "...",
+            "T": "-",
+            "U": "..-",
+            "V": "...-",
+            "W": ".--",
+            "X": "-..-",
+            "Y": "-.--",
+            "Z": "--..",
+            "0": "-----",
+            "1": ".----",
+            "2": "..---",
+            "3": "...--",
+            "4": "....-",
+            "5": ".....",
+            "6": "-....",
+            "7": "--...",
+            "8": "---..",
+            "9": "----.",
+            " ": "/",
         }
 
         if decrypt:
             reverse_dict = {v: k for k, v in morse_dict.items()}
-            words = text.split('/')
+            words = text.split("/")
             result = []
             for word in words:
                 letters = word.strip().split()
                 for code in letters:
-                    result.append(reverse_dict.get(code, '?'))
-                result.append(' ')
-            return ''.join(result).strip()
+                    result.append(reverse_dict.get(code, "?"))
+                result.append(" ")
+            return "".join(result).strip()
         else:
             result = []
             for char in text.upper():
                 if char in morse_dict:
                     result.append(morse_dict[char])
-            return ' '.join(result)
+            return " ".join(result)
 
     def tap_code(self, text: str, decrypt: bool = False) -> str:
         """Tap code (Polybius-based, K=C)"""
@@ -830,17 +918,17 @@ class CryptoTools:
 
         if decrypt:
             # Input like ".. ... / ... .." or "2,3 3,2"
-            text = text.replace(',', ' ').replace('/', ' / ')
+            text = text.replace(",", " ").replace("/", " / ")
             pairs = []
             current = []
             for part in text.split():
-                if part == '/':
+                if part == "/":
                     if current:
                         pairs.append(current)
                         current = []
-                    pairs.append(' ')
+                    pairs.append(" ")
                 else:
-                    taps = len(part) if '.' in part else int(part)
+                    taps = len(part) if "." in part else int(part)
                     current.append(taps)
                     if len(current) == 2:
                         pairs.append(current)
@@ -850,30 +938,30 @@ class CryptoTools:
 
             result = []
             for pair in pairs:
-                if pair == ' ':
-                    result.append(' ')
+                if pair == " ":
+                    result.append(" ")
                 elif isinstance(pair, list) and len(pair) == 2:
                     idx = (pair[0] - 1) * 5 + (pair[1] - 1)
                     if 0 <= idx < 25:
                         result.append(grid[idx])
-            return ''.join(result)
+            return "".join(result)
         else:
             result = []
             for char in text.upper():
-                if char == 'K':
-                    char = 'C'
+                if char == "K":
+                    char = "C"
                 if char in grid:
                     idx = grid.index(char)
                     row = idx // 5 + 1
                     col = idx % 5 + 1
                     result.append(f"{'.' * row} {'.' * col}")
-                elif char == ' ':
-                    result.append('/')
-            return ' / '.join(result)
+                elif char == " ":
+                    result.append("/")
+            return " / ".join(result)
 
     def vigenere_key_length(self, text: str, max_length: int = 20) -> str:
         """Detect Vigenere key length using Kasiski examination and IC"""
-        text = ''.join(c.lower() for c in text if c.isalpha())
+        text = "".join(c.lower() for c in text if c.isalpha())
 
         results = ["Vigenere Key Length Analysis:", "-" * 40, ""]
 
@@ -896,15 +984,15 @@ class CryptoTools:
 
         # Find best candidates
         sorted_scores = sorted(ic_scores, key=lambda x: abs(x[1] - 0.0667))
-        results.append(f"\nMost likely key lengths (closest to 0.0667):")
+        results.append("\nMost likely key lengths (closest to 0.0667):")
         for kl, ic in sorted_scores[:5]:
             results.append(f"  Length {kl}: IC = {ic:.4f}")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def substitution_analyze(self, text: str) -> str:
         """Analyze substitution cipher"""
-        text_letters = ''.join(c.lower() for c in text if c.isalpha())
+        text_letters = "".join(c.lower() for c in text if c.isalpha())
 
         results = ["Substitution Cipher Analysis:", "-" * 40, ""]
 
@@ -919,8 +1007,8 @@ class CryptoTools:
             results.append(f"  {letter.upper()}: {pct:5.2f}% ({count})")
 
         # Common patterns
-        english_freq = 'etaoinshrdlcumwfgypbvkjxqz'
-        cipher_freq = ''.join(l for l, _ in sorted_freq)
+        english_freq = "etaoinshrdlcumwfgypbvkjxqz"
+        cipher_freq = "".join(letter for letter, _ in sorted_freq)
 
         results.append(f"\nEnglish frequency: {english_freq.upper()}")
         results.append(f"Cipher frequency:  {cipher_freq.upper()}")
@@ -932,18 +1020,19 @@ class CryptoTools:
 
         # Bigram analysis
         results.append("\nCommon bigrams in ciphertext:")
-        bigrams = Counter(text_letters[i:i+2] for i in range(len(text_letters)-1))
+        bigrams = Counter(text_letters[i : i + 2] for i in range(len(text_letters) - 1))
         for bg, count in bigrams.most_common(10):
             results.append(f"  {bg.upper()}: {count}")
 
         results.append("\nCommon English bigrams: TH HE IN ER AN RE")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Modern Cryptography ===
 
-    def aes_encrypt(self, plaintext: str, key: str, mode: str = "ECB",
-                    iv: str = None, output_hex: bool = True) -> str:
+    def aes_encrypt(
+        self, plaintext: str, key: str, mode: str = "ECB", iv: str = None, output_hex: bool = True
+    ) -> str:
         """AES encryption"""
         if not PYCRYPTODOME_AVAILABLE:
             return "PyCryptodome not available. Install with: pip install pycryptodome"
@@ -951,11 +1040,11 @@ class CryptoTools:
         # Prepare key (pad or truncate to 16/24/32 bytes)
         key_bytes = key.encode()
         if len(key_bytes) <= 16:
-            key_bytes = key_bytes.ljust(16, b'\x00')
+            key_bytes = key_bytes.ljust(16, b"\x00")
         elif len(key_bytes) <= 24:
-            key_bytes = key_bytes.ljust(24, b'\x00')
+            key_bytes = key_bytes.ljust(24, b"\x00")
         else:
-            key_bytes = key_bytes[:32].ljust(32, b'\x00')
+            key_bytes = key_bytes[:32].ljust(32, b"\x00")
 
         plaintext_bytes = plaintext.encode()
 
@@ -965,9 +1054,9 @@ class CryptoTools:
                 ct = cipher.encrypt(pad(plaintext_bytes, AES.block_size))
             elif mode.upper() == "CBC":
                 if iv:
-                    iv_bytes = iv.encode()[:16].ljust(16, b'\x00')
+                    iv_bytes = iv.encode()[:16].ljust(16, b"\x00")
                 else:
-                    iv_bytes = b'\x00' * 16
+                    iv_bytes = b"\x00" * 16
                 cipher = AES.new(key_bytes, AES.MODE_CBC, iv_bytes)
                 ct = cipher.encrypt(pad(plaintext_bytes, AES.block_size))
             else:
@@ -980,8 +1069,9 @@ class CryptoTools:
         except Exception as e:
             return f"Encryption error: {e}"
 
-    def aes_decrypt(self, ciphertext: str, key: str, mode: str = "ECB",
-                    iv: str = None, input_hex: bool = True) -> str:
+    def aes_decrypt(
+        self, ciphertext: str, key: str, mode: str = "ECB", iv: str = None, input_hex: bool = True
+    ) -> str:
         """AES decryption"""
         if not PYCRYPTODOME_AVAILABLE:
             return "PyCryptodome not available"
@@ -989,11 +1079,11 @@ class CryptoTools:
         # Prepare key
         key_bytes = key.encode()
         if len(key_bytes) <= 16:
-            key_bytes = key_bytes.ljust(16, b'\x00')
+            key_bytes = key_bytes.ljust(16, b"\x00")
         elif len(key_bytes) <= 24:
-            key_bytes = key_bytes.ljust(24, b'\x00')
+            key_bytes = key_bytes.ljust(24, b"\x00")
         else:
-            key_bytes = key_bytes[:32].ljust(32, b'\x00')
+            key_bytes = key_bytes[:32].ljust(32, b"\x00")
 
         try:
             if input_hex:
@@ -1005,9 +1095,9 @@ class CryptoTools:
                 cipher = AES.new(key_bytes, AES.MODE_ECB)
             elif mode.upper() == "CBC":
                 if iv:
-                    iv_bytes = iv.encode()[:16].ljust(16, b'\x00')
+                    iv_bytes = iv.encode()[:16].ljust(16, b"\x00")
                 else:
-                    iv_bytes = b'\x00' * 16
+                    iv_bytes = b"\x00" * 16
                 cipher = AES.new(key_bytes, AES.MODE_CBC, iv_bytes)
             else:
                 return f"Unsupported mode: {mode}"
@@ -1019,14 +1109,14 @@ class CryptoTools:
 
     @dangerous_operation(
         risk_level=RiskLevel.MEDIUM,
-        description="DES is deprecated and insecure (56-bit key, vulnerable to brute force)"
+        description="DES is deprecated and insecure (56-bit key, vulnerable to brute force)",
     )
     def des_encrypt(self, plaintext: str, key: str, output_hex: bool = True) -> str:
         """DES encryption (ECB mode)"""
         if not PYCRYPTODOME_AVAILABLE:
             return "PyCryptodome not available"
 
-        key_bytes = key.encode()[:8].ljust(8, b'\x00')
+        key_bytes = key.encode()[:8].ljust(8, b"\x00")
         plaintext_bytes = plaintext.encode()
 
         try:
@@ -1042,14 +1132,14 @@ class CryptoTools:
 
     @dangerous_operation(
         risk_level=RiskLevel.MEDIUM,
-        description="DES is deprecated and insecure (56-bit key, vulnerable to brute force)"
+        description="DES is deprecated and insecure (56-bit key, vulnerable to brute force)",
     )
     def des_decrypt(self, ciphertext: str, key: str, input_hex: bool = True) -> str:
         """DES decryption (ECB mode)"""
         if not PYCRYPTODOME_AVAILABLE:
             return "PyCryptodome not available"
 
-        key_bytes = key.encode()[:8].ljust(8, b'\x00')
+        key_bytes = key.encode()[:8].ljust(8, b"\x00")
 
         try:
             if input_hex:
@@ -1065,7 +1155,10 @@ class CryptoTools:
 
     @dangerous_operation(
         risk_level=RiskLevel.MEDIUM,
-        description="RC4 is deprecated and has known vulnerabilities (biased keystream, related-key attacks)"
+        description=(
+            "RC4 is deprecated and has known "
+            "vulnerabilities (biased keystream, related-key attacks)"
+        ),
     )
     def rc4(self, data: str, key: str, input_hex: bool = False) -> str:
         """RC4 stream cipher"""
@@ -1148,19 +1241,19 @@ class CryptoTools:
                         results.append(f"p = {p}")
                         results.append(f"q = {q}")
                         results.append(f"phi = {phi}")
-                        return '\n'.join(results)
+                        return "\n".join(results)
 
         results.append("[-] Wiener attack failed (d might not be small enough)")
         results.append("Condition: d < (1/3) * n^(1/4)")
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def rsa_hastad(self, moduli: str, ciphertexts: str, e: int = 3) -> str:
         """Hastad's broadcast attack (same message, different moduli, small e)"""
         results = ["RSA Hastad Broadcast Attack:", "-" * 40, f"e = {e}", ""]
 
         # Parse input
-        n_list = [int(x.strip()) for x in moduli.split(',')]
-        c_list = [int(x.strip()) for x in ciphertexts.split(',')]
+        n_list = [int(x.strip()) for x in moduli.split(",")]
+        c_list = [int(x.strip()) for x in ciphertexts.split(",")]
 
         if len(n_list) < e or len(c_list) < e:
             return f"Need at least {e} (n, c) pairs for e = {e}"
@@ -1210,12 +1303,12 @@ class CryptoTools:
                     else:
                         hex_str = hex(int(m))[2:]
                         if len(hex_str) % 2:
-                            hex_str = '0' + hex_str
+                            hex_str = "0" + hex_str
                         plaintext = bytes.fromhex(hex_str)
                     results.append(f"Plaintext: {plaintext.decode('utf-8', errors='replace')}")
                 except (ValueError, UnicodeDecodeError):
                     pass
-                return '\n'.join(results)
+                return "\n".join(results)
         else:
             # Pure-Python integer root via Newton's method
             m, exact = integer_nth_root(m_e, e)
@@ -1226,15 +1319,15 @@ class CryptoTools:
                 try:
                     hex_str = hex(m)[2:]
                     if len(hex_str) % 2:
-                        hex_str = '0' + hex_str
+                        hex_str = "0" + hex_str
                     plaintext = bytes.fromhex(hex_str)
                     results.append(f"Plaintext: {plaintext.decode('utf-8', errors='replace')}")
                 except (ValueError, UnicodeDecodeError):
                     pass
-                return '\n'.join(results)
+                return "\n".join(results)
 
         results.append("[-] Could not find exact e-th root")
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def rsa_low_exponent(self, n: str, e: str, c: str) -> str:
         """Attack when e is small and m^e < n"""
@@ -1259,12 +1352,12 @@ class CryptoTools:
                     else:
                         hex_str = hex(int(m))[2:]
                         if len(hex_str) % 2:
-                            hex_str = '0' + hex_str
+                            hex_str = "0" + hex_str
                         plaintext = bytes.fromhex(hex_str)
                     results.append(f"Plaintext: {plaintext.decode('utf-8', errors='replace')}")
                 except (ValueError, UnicodeDecodeError):
                     pass
-                return '\n'.join(results)
+                return "\n".join(results)
         else:
             # Pure-Python fallback
             m, exact = integer_nth_root(c, e)
@@ -1275,19 +1368,20 @@ class CryptoTools:
                 try:
                     hex_str = hex(m)[2:]
                     if len(hex_str) % 2:
-                        hex_str = '0' + hex_str
+                        hex_str = "0" + hex_str
                     plaintext = bytes.fromhex(hex_str)
                     results.append(f"Plaintext: {plaintext.decode('utf-8', errors='replace')}")
                 except (ValueError, UnicodeDecodeError):
                     pass
-                return '\n'.join(results)
+                return "\n".join(results)
 
         results.append("[-] Simple root extraction failed")
         results.append("The message might be padded or m^e > n")
-        return '\n'.join(results)
+        return "\n".join(results)
 
-    def rsa_franklin_reiter(self, n: str, e: str, c1: str, c2: str,
-                            a: str = "1", b: str = None) -> str:
+    def rsa_franklin_reiter(
+        self, n: str, e: str, c1: str, c2: str, a: str = "1", b: str = None
+    ) -> str:
         """Franklin-Reiter related message attack: m2 = a*m1 + b"""
         results = ["RSA Franklin-Reiter Attack:", "-" * 40]
         results.append("Condition: m2 = a*m1 + b (linear relation)")
@@ -1299,7 +1393,7 @@ class CryptoTools:
         if b is None:
             results.append("Need parameter b (m2 = a*m1 + b)")
             results.append("Common case: a=1, b=1 (m2 = m1 + 1)")
-            return '\n'.join(results)
+            return "\n".join(results)
 
         b = int(b)
 
@@ -1324,11 +1418,11 @@ class CryptoTools:
         results.append("# In SageMath:")
         results.append("# R.<x> = PolynomialRing(Zmod(n))")
         results.append("# f1 = x^e - c1")
-        results.append(f"# f2 = (a*x + b)^e - c2")
+        results.append("# f2 = (a*x + b)^e - c2")
         results.append("# m1 = -gcd(f1, f2).monic().coefficients()[0]")
         results.append("```")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def rsa_parity_oracle(self, n: str, e: str, c: str) -> str:
         """RSA parity oracle attack template"""
@@ -1366,7 +1460,7 @@ class CryptoTools:
         results.append("print(long_to_bytes(m))")
         results.append("```")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def rsa_bleichenbacher(self, n: str, e: str, signature: str = None) -> str:
         """RSA Bleichenbacher's e=3 signature forgery attack"""
@@ -1407,7 +1501,7 @@ class CryptoTools:
         results.append("print(long_to_bytes(pow(sig, 3))[:50].hex())")
         results.append("```")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Hash utilities ===
 
@@ -1416,7 +1510,13 @@ class CryptoTools:
         hash_str = hash_str.strip().lower()
         length = len(hash_str)
 
-        results = ["Hash Type Identification:", "-" * 40, f"Input: {hash_str}", f"Length: {length} characters", ""]
+        results = [
+            "Hash Type Identification:",
+            "-" * 40,
+            f"Input: {hash_str}",
+            f"Length: {length} characters",
+            "",
+        ]
 
         hash_types = []
 
@@ -1442,18 +1542,18 @@ class CryptoTools:
             hash_types.append("Whirlpool")
 
         # Check for specific formats
-        if hash_str.startswith('$1$'):
+        if hash_str.startswith("$1$"):
             hash_types.insert(0, "MD5crypt (Unix)")
-        elif hash_str.startswith('$2a$') or hash_str.startswith('$2b$'):
+        elif hash_str.startswith("$2a$") or hash_str.startswith("$2b$"):
             hash_types.insert(0, "bcrypt")
-        elif hash_str.startswith('$5$'):
+        elif hash_str.startswith("$5$"):
             hash_types.insert(0, "SHA-256crypt (Unix)")
-        elif hash_str.startswith('$6$'):
+        elif hash_str.startswith("$6$"):
             hash_types.insert(0, "SHA-512crypt (Unix)")
-        elif hash_str.startswith('$apr1$'):
+        elif hash_str.startswith("$apr1$"):
             hash_types.insert(0, "Apache MD5")
-        elif ':' in hash_str:
-            parts = hash_str.split(':')
+        elif ":" in hash_str:
+            parts = hash_str.split(":")
             if len(parts) == 2 and len(parts[0]) == 32:
                 hash_types.insert(0, "MD5 with salt (hash:salt)")
 
@@ -1470,11 +1570,11 @@ class CryptoTools:
         results.append("  - john the ripper")
         results.append("  - crackstation.net")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     @dangerous_operation(
         risk_level=RiskLevel.HIGH,
-        description="Hash cracking can be used to compromise passwords and authentication"
+        description="Hash cracking can be used to compromise passwords and authentication",
     )
     def hash_crack(self, hash_str: str, wordlist: str = None) -> str:
         """Attempt to crack hash with common passwords"""
@@ -1482,16 +1582,42 @@ class CryptoTools:
 
         # Default wordlist
         common_passwords = [
-            "password", "123456", "password1", "admin", "letmein",
-            "welcome", "monkey", "dragon", "master", "qwerty",
-            "login", "passw0rd", "hello", "shadow", "sunshine",
-            "princess", "football", "superman", "iloveyou", "trustno1",
-            "abc123", "123456789", "12345678", "password123", "1234567890",
-            "flag", "ctf", "flag{", "CTF{", "test", "root", "toor"
+            "password",
+            "123456",
+            "password1",
+            "admin",
+            "letmein",
+            "welcome",
+            "monkey",
+            "dragon",
+            "master",
+            "qwerty",
+            "login",
+            "passw0rd",
+            "hello",
+            "shadow",
+            "sunshine",
+            "princess",
+            "football",
+            "superman",
+            "iloveyou",
+            "trustno1",
+            "abc123",
+            "123456789",
+            "12345678",
+            "password123",
+            "1234567890",
+            "flag",
+            "ctf",
+            "flag{",
+            "CTF{",
+            "test",
+            "root",
+            "toor",
         ]
 
         if wordlist:
-            common_passwords = wordlist.split(',')
+            common_passwords = wordlist.split(",")
 
         results = ["Hash Cracking Attempt:", "-" * 40, f"Hash: {hash_str}", ""]
 
@@ -1511,10 +1637,10 @@ class CryptoTools:
         for name, func in hash_funcs:
             for password in common_passwords:
                 if func(password.encode()).hexdigest() == hash_str:
-                    results.append(f"[!] CRACKED!")
+                    results.append("[!] CRACKED!")
                     results.append(f"Hash type: {name}")
                     results.append(f"Password: {password}")
-                    return '\n'.join(results)
+                    return "\n".join(results)
 
         results.append("[-] No match found in wordlist")
         results.append(f"Tried {len(common_passwords)} passwords")
@@ -1524,7 +1650,7 @@ class CryptoTools:
         results.append("  - hashes.com")
         results.append("  - cmd5.com")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Additional Analysis ===
 
@@ -1536,8 +1662,7 @@ class CryptoTools:
         freq = Counter(data)
         length = len(data)
 
-        entropy_val = -sum((count / length) * log2(count / length)
-                       for count in freq.values())
+        entropy_val = -sum((count / length) * log2(count / length) for count in freq.values())
 
         max_entropy = log2(len(freq)) if len(freq) > 1 else 1
 
@@ -1563,7 +1688,7 @@ class CryptoTools:
         else:
             results.append("\n=> High entropy, likely encrypted or compressed")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     # === Math Helpers ===
 
@@ -1582,8 +1707,8 @@ class CryptoTools:
 
     def crt(self, remainders: str, moduli: str) -> str:
         """Chinese Remainder Theorem solver"""
-        rem_list = [int(x.strip()) for x in remainders.split(',')]
-        mod_list = [int(x.strip()) for x in moduli.split(',')]
+        rem_list = [int(x.strip()) for x in remainders.split(",")]
+        mod_list = [int(x.strip()) for x in moduli.split(",")]
 
         if len(rem_list) != len(mod_list):
             return "Number of remainders must equal number of moduli"
@@ -1615,13 +1740,13 @@ class CryptoTools:
                 result += r_i * N_i * y_i
             except (ValueError, ArithmeticError):
                 results.append("CRT failed - moduli not coprime")
-                return '\n'.join(results)
+                return "\n".join(results)
 
         result = result % N
         results.append(f"x = {result} (mod {N})")
         results.append(f"\nSmallest positive solution: x = {result}")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def discrete_log(self, g: str, h: str, p: str) -> str:
         """Discrete logarithm using baby-step giant-step"""
@@ -1648,7 +1773,7 @@ class CryptoTools:
                 factor = pow(pow(g, m, p), -1, p)
         except (ValueError, ArithmeticError):
             results.append("Cannot compute inverse")
-            return '\n'.join(results)
+            return "\n".join(results)
 
         gamma = h
         for i in range(m):
@@ -1656,13 +1781,13 @@ class CryptoTools:
                 x = i * m + baby_steps[gamma]
                 results.append(f"[!] Found: x = {x}")
                 results.append(f"Verification: {g}^{x} mod {p} = {pow(g, x, p)}")
-                return '\n'.join(results)
+                return "\n".join(results)
             gamma = (gamma * factor) % p
 
         results.append("[-] No solution found in range")
         results.append(f"Searched up to x = {m * m}")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def euler_phi(self, n: str) -> str:
         """Calculate Euler's totient function"""
@@ -1675,7 +1800,7 @@ class CryptoTools:
 
         if n == 1:
             results.append("phi(1) = 1")
-            return '\n'.join(results)
+            return "\n".join(results)
 
         # Factor n
         result = n
@@ -1697,7 +1822,7 @@ class CryptoTools:
         results.append(f"Prime factors: {factors}")
         results.append(f"phi({n}) = {result}")
 
-        return '\n'.join(results)
+        return "\n".join(results)
 
     def primitive_root(self, n: str) -> str:
         """Find a primitive root modulo n"""
@@ -1734,17 +1859,18 @@ class CryptoTools:
                     break
             if is_primitive:
                 results.append(f"Primitive root: {g}")
-                return '\n'.join(results)
+                return "\n".join(results)
 
         results.append("No primitive root found (n might not be prime)")
-        return '\n'.join(results)
+        return "\n".join(results)
 
     @dangerous_operation(
         risk_level=RiskLevel.MEDIUM,
-        description="XOR repeating-key analysis can be used to break weak encryption"
+        description="XOR repeating-key analysis can be used to break weak encryption",
     )
-    def xor_repeating_key(self, ciphertext: str, key_length: int = None,
-                          input_hex: bool = True) -> str:
+    def xor_repeating_key(
+        self, ciphertext: str, key_length: int = None, input_hex: bool = True
+    ) -> str:
         """Analyze XOR with repeating key"""
         if input_hex:
             ct = _hex_to_bytes(ciphertext)
@@ -1759,18 +1885,18 @@ class CryptoTools:
             results.append("")
 
             def hamming_distance(b1, b2):
-                return sum(bin(a ^ b).count('1') for a, b in zip(b1, b2))
+                return sum(bin(a ^ b).count("1") for a, b in zip(b1, b2))
 
             scores = []
             for kl in range(2, min(40, len(ct) // 2)):
-                blocks = [ct[i:i+kl] for i in range(0, len(ct) - kl, kl)]
+                blocks = [ct[i : i + kl] for i in range(0, len(ct) - kl, kl)]
                 if len(blocks) < 2:
                     continue
 
                 total_dist = 0
                 comparisons = 0
                 for i in range(min(4, len(blocks) - 1)):
-                    total_dist += hamming_distance(blocks[i], blocks[i+1])
+                    total_dist += hamming_distance(blocks[i], blocks[i + 1])
                     comparisons += 1
 
                 avg_dist = (total_dist / comparisons) / kl
@@ -1799,8 +1925,8 @@ class CryptoTools:
                 for k in range(256):
                     decrypted = bytes(b ^ k for b in group)
                     try:
-                        decoded = decrypted.decode('ascii')
-                        score = sum(1 for c in decoded.lower() if c in 'etaoinshrdlu ')
+                        decoded = decrypted.decode("ascii")
+                        score = sum(1 for c in decoded.lower() if c in "etaoinshrdlu ")
                         if score > best_score:
                             best_score = score
                             best_key = k
@@ -1812,7 +1938,7 @@ class CryptoTools:
             results.append(f"Key (hex): {bytes(key).hex()}")
 
             try:
-                key_str = bytes(key).decode('ascii')
+                key_str = bytes(key).decode("ascii")
                 results.append(f"Key (ASCII): {key_str}")
             except (ValueError, UnicodeDecodeError):
                 pass
@@ -1820,8 +1946,10 @@ class CryptoTools:
             # Decrypt
             decrypted = bytes(ct[i] ^ key[i % len(key)] for i in range(len(ct)))
             try:
-                results.append(f"\nDecrypted: {decrypted.decode('utf-8', errors='replace')[:200]}...")
+                results.append(
+                    f"\nDecrypted: {decrypted.decode('utf-8', errors='replace')[:200]}..."
+                )
             except (UnicodeDecodeError, ValueError):
                 results.append(f"\nDecrypted (hex): {decrypted.hex()[:100]}...")
 
-        return '\n'.join(results)
+        return "\n".join(results)

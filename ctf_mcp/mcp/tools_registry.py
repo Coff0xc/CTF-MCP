@@ -6,14 +6,15 @@ Automatic tool discovery, registration, and schema generation
 import inspect
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional, Type, get_type_hints
 from enum import Enum
+from typing import Any, Callable, Optional, Type, get_type_hints
 
 logger = logging.getLogger("ctf-mcp.mcp.registry")
 
 
 class ToolCategory(Enum):
     """Tool categories for organization"""
+
     CRYPTO = "crypto"
     WEB = "web"
     PWN = "pwn"
@@ -27,6 +28,7 @@ class ToolCategory(Enum):
 @dataclass
 class ToolParameter:
     """Tool parameter definition"""
+
     name: str
     type: str
     description: str = ""
@@ -38,6 +40,7 @@ class ToolParameter:
 @dataclass
 class ToolDefinition:
     """Complete tool definition"""
+
     name: str
     description: str
     category: ToolCategory
@@ -189,11 +192,7 @@ class ToolsRegistry:
 
     def get_mcp_tools(self) -> list[dict]:
         """Get all enabled tools as MCP schemas"""
-        return [
-            tool.to_mcp_schema()
-            for tool in self._tools.values()
-            if tool.enabled
-        ]
+        return [tool.to_mcp_schema() for tool in self._tools.values() if tool.enabled]
 
     def discover_from_module(
         self,
@@ -215,7 +214,7 @@ class ToolsRegistry:
         count = 0
 
         # Look for get_tools() method
-        if hasattr(module, 'get_tools'):
+        if hasattr(module, "get_tools"):
             tools_dict = module.get_tools()
             for tool_name, description in tools_dict.items():
                 full_name = f"{prefix}_{tool_name}"
@@ -260,7 +259,7 @@ class ToolsRegistry:
         count = 0
 
         # Look for get_tools() method
-        if hasattr(instance, 'get_tools'):
+        if hasattr(instance, "get_tools"):
             tools_dict = instance.get_tools()
             for tool_name, description in tools_dict.items():
                 full_name = f"{prefix}_{tool_name}"
@@ -289,7 +288,7 @@ class ToolsRegistry:
             hints = {}
 
         for name, param in sig.parameters.items():
-            if name == 'self':
+            if name == "self":
                 continue
 
             # Determine type
@@ -302,12 +301,14 @@ class ToolsRegistry:
             # Get default
             default = None if required else param.default
 
-            params.append(ToolParameter(
-                name=name,
-                type=param_type,
-                required=required,
-                default=default,
-            ))
+            params.append(
+                ToolParameter(
+                    name=name,
+                    type=param_type,
+                    required=required,
+                    default=default,
+                )
+            )
 
         return params
 
@@ -327,7 +328,7 @@ class ToolsRegistry:
         }
 
         # Handle Optional, Union, etc.
-        origin = getattr(type_hint, '__origin__', None)
+        origin = getattr(type_hint, "__origin__", None)
         if origin is not None:
             if origin is list:
                 return "array"
@@ -377,9 +378,11 @@ class ToolsRegistry:
         results = []
 
         for tool in self._tools.values():
-            if (query in tool.name.lower() or
-                query in tool.description.lower() or
-                any(query in tag.lower() for tag in tool.tags)):
+            if (
+                query in tool.name.lower()
+                or query in tool.description.lower()
+                or any(query in tag.lower() for tag in tool.tags)
+            ):
                 results.append(tool)
 
         return results
@@ -389,10 +392,7 @@ class ToolsRegistry:
         return {
             "total": len(self._tools),
             "enabled": len(self.list_enabled()),
-            "by_category": {
-                cat.value: len(tools)
-                for cat, tools in self._categories.items()
-            },
+            "by_category": {cat.value: len(tools) for cat, tools in self._categories.items()},
         }
 
 
@@ -419,6 +419,7 @@ def register_tool(
         def my_tool(arg1: str, arg2: int = 10) -> str:
             ...
     """
+
     def decorator(func: Callable) -> Callable:
         _registry.register(
             name=name,
@@ -428,4 +429,5 @@ def register_tool(
             tags=tags,
         )
         return func
+
     return decorator

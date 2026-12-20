@@ -7,31 +7,33 @@ import asyncio
 import json
 import logging
 import queue
+import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
-from typing import Any, AsyncIterator, Callable, Optional
-from collections import deque
-import threading
+from typing import Any, AsyncIterator, Optional
 
 logger = logging.getLogger("ctf-mcp.mcp.streaming")
 
 
 class StreamEventType(Enum):
     """Types of stream events"""
-    PROGRESS = auto()      # Progress update
-    LOG = auto()           # Log message
-    STEP = auto()          # Solving step
-    RESULT = auto()        # Partial result
-    FLAG = auto()          # Flag found
-    ERROR = auto()         # Error occurred
-    COMPLETE = auto()      # Task complete
-    HEARTBEAT = auto()     # Keep-alive
+
+    PROGRESS = auto()  # Progress update
+    LOG = auto()  # Log message
+    STEP = auto()  # Solving step
+    RESULT = auto()  # Partial result
+    FLAG = auto()  # Flag found
+    ERROR = auto()  # Error occurred
+    COMPLETE = auto()  # Task complete
+    HEARTBEAT = auto()  # Keep-alive
 
 
 class LogLevel(Enum):
     """Log levels for streaming"""
+
     DEBUG = "debug"
     INFO = "info"
     WARNING = "warning"
@@ -42,6 +44,7 @@ class LogLevel(Enum):
 @dataclass
 class StreamEvent:
     """A streaming event"""
+
     type: StreamEventType
     timestamp: datetime = field(default_factory=datetime.now)
     data: dict[str, Any] = field(default_factory=dict)
@@ -303,8 +306,7 @@ class StreamManager:
                     loop = asyncio.get_event_loop()
                     try:
                         event = await asyncio.wait_for(
-                            loop.run_in_executor(None, lambda: q.get(timeout=0.1)),
-                            timeout=1.0
+                            loop.run_in_executor(None, lambda: q.get(timeout=0.1)), timeout=1.0
                         )
                     except queue.Empty:
                         continue
@@ -339,8 +341,7 @@ class StreamManager:
                     loop = asyncio.get_event_loop()
                     try:
                         event = await asyncio.wait_for(
-                            loop.run_in_executor(None, lambda: q.get(timeout=0.1)),
-                            timeout=1.0
+                            loop.run_in_executor(None, lambda: q.get(timeout=0.1)), timeout=1.0
                         )
                     except queue.Empty:
                         continue
@@ -363,6 +364,7 @@ class StreamManager:
 
     async def start_heartbeat(self, interval: float = 30.0) -> None:
         """Start heartbeat emitter"""
+
         async def heartbeat_loop():
             while True:
                 await asyncio.sleep(interval)

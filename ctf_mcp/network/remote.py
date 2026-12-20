@@ -3,14 +3,14 @@ Remote Connection Module
 TCP/UDP client for CTF challenge interaction
 """
 
+import logging
+import re
 import socket
 import ssl
 import time
-import re
-from dataclasses import dataclass, field
-from typing import Optional, Union
 from contextlib import contextmanager
-import logging
+from dataclasses import dataclass
+from typing import Optional, Union
 
 logger = logging.getLogger("ctf-mcp.network.remote")
 
@@ -18,6 +18,7 @@ logger = logging.getLogger("ctf-mcp.network.remote")
 @dataclass
 class ConnectionResult:
     """Result from a connection operation"""
+
     success: bool = False
     data: bytes = b""
     error: Optional[str] = None
@@ -26,9 +27,9 @@ class ConnectionResult:
     @property
     def text(self) -> str:
         """Get data as text"""
-        return self.data.decode('utf-8', errors='replace')
+        return self.data.decode("utf-8", errors="replace")
 
-    def find_flag(self, pattern: str = r'flag\{[^}]+\}') -> Optional[str]:
+    def find_flag(self, pattern: str = r"flag\{[^}]+\}") -> Optional[str]:
         """Search for flag pattern in data"""
         match = re.search(pattern, self.text, re.IGNORECASE)
         return match.group(0) if match else None
@@ -105,10 +106,7 @@ class RemoteConnection:
                         context = ssl.create_default_context()
                         context.check_hostname = False
                         context.verify_mode = ssl.CERT_NONE
-                        self._socket = context.wrap_socket(
-                            self._socket,
-                            server_hostname=self.host
-                        )
+                        self._socket = context.wrap_socket(self._socket, server_hostname=self.host)
                     except Exception:
                         # Close socket if SSL wrap fails to prevent leak
                         if self._socket:
@@ -273,9 +271,7 @@ class RemoteConnection:
         return result
 
     def recvuntil(
-        self,
-        delim: Union[bytes, str],
-        timeout: Optional[float] = None
+        self, delim: Union[bytes, str], timeout: Optional[float] = None
     ) -> ConnectionResult:
         """
         Receive until delimiter.
@@ -368,10 +364,7 @@ class RemoteConnection:
         return result
 
     def sendafter(
-        self,
-        delim: Union[bytes, str],
-        data: Union[bytes, str],
-        timeout: Optional[float] = None
+        self, delim: Union[bytes, str], data: Union[bytes, str], timeout: Optional[float] = None
     ) -> ConnectionResult:
         """
         Wait for delimiter, then send data.
@@ -391,10 +384,7 @@ class RemoteConnection:
         return self.send(data)
 
     def sendlineafter(
-        self,
-        delim: Union[bytes, str],
-        data: Union[bytes, str],
-        timeout: Optional[float] = None
+        self, delim: Union[bytes, str], data: Union[bytes, str], timeout: Optional[float] = None
     ) -> ConnectionResult:
         """
         Wait for delimiter, then send data with newline.
@@ -426,14 +416,14 @@ class RemoteConnection:
             print("Not connected")
             return
 
-        print(f"[*] Switching to interactive mode (Ctrl+C to exit)")
+        print("[*] Switching to interactive mode (Ctrl+C to exit)")
 
         def recv_thread():
             while self.connected:
                 try:
                     data = self._socket.recv(4096)
                     if data:
-                        sys.stdout.write(data.decode('utf-8', errors='replace'))
+                        sys.stdout.write(data.decode("utf-8", errors="replace"))
                         sys.stdout.flush()
                 except Exception:
                     break
@@ -460,11 +450,7 @@ class RemoteConnection:
 
 @contextmanager
 def remote(
-    host: str,
-    port: int,
-    protocol: str = "tcp",
-    timeout: float = 10.0,
-    ssl_enabled: bool = False
+    host: str, port: int, protocol: str = "tcp", timeout: float = 10.0, ssl_enabled: bool = False
 ):
     """
     Context manager for remote connection.
@@ -517,11 +503,7 @@ class RemotePool:
         self._connections: list[RemoteConnection] = []
 
     def add(
-        self,
-        host: str,
-        port: int,
-        protocol: str = "tcp",
-        timeout: float = 10.0
+        self, host: str, port: int, protocol: str = "tcp", timeout: float = 10.0
     ) -> RemoteConnection:
         """Add a new connection to pool"""
         if len(self._connections) >= self.max_connections:

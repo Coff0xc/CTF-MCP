@@ -3,13 +3,12 @@ Forensics Solving Engine
 Specialized engine for forensics challenges
 """
 
-import os
 import re
 import struct
 import time
-from typing import Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
-from .base import SolvingEngine, EngineResult, EngineCapability
+from .base import EngineCapability, EngineResult, SolvingEngine
 
 if TYPE_CHECKING:
     from ..core.orchestrator import Challenge
@@ -31,29 +30,41 @@ class ForensicsEngine(SolvingEngine):
 
     # File signatures for carving
     FILE_SIGNATURES = {
-        'png': (b'\x89PNG\r\n\x1a\n', b'IEND\xaeB`\x82'),
-        'jpg': (b'\xff\xd8\xff', b'\xff\xd9'),
-        'gif': (b'GIF87a', None),
-        'gif89': (b'GIF89a', b'\x00\x3b'),
-        'pdf': (b'%PDF', b'%%EOF'),
-        'zip': (b'PK\x03\x04', b'PK\x05\x06'),
-        'rar': (b'Rar!\x1a\x07', None),
-        '7z': (b'7z\xbc\xaf\x27\x1c', None),
-        'sqlite': (b'SQLite format 3', None),
-        'pcap': (b'\xd4\xc3\xb2\xa1', None),
-        'pcapng': (b'\x0a\x0d\x0d\x0a', None),
+        "png": (b"\x89PNG\r\n\x1a\n", b"IEND\xaeB`\x82"),
+        "jpg": (b"\xff\xd8\xff", b"\xff\xd9"),
+        "gif": (b"GIF87a", None),
+        "gif89": (b"GIF89a", b"\x00\x3b"),
+        "pdf": (b"%PDF", b"%%EOF"),
+        "zip": (b"PK\x03\x04", b"PK\x05\x06"),
+        "rar": (b"Rar!\x1a\x07", None),
+        "7z": (b"7z\xbc\xaf\x27\x1c", None),
+        "sqlite": (b"SQLite format 3", None),
+        "pcap": (b"\xd4\xc3\xb2\xa1", None),
+        "pcapng": (b"\x0a\x0d\x0d\x0a", None),
     }
 
     # Steganography indicators
     STEGO_INDICATORS = [
-        r'stego', r'hidden', r'secret', r'lsb', r'steghide',
-        r'zsteg', r'outguess', r'invisible',
+        r"stego",
+        r"hidden",
+        r"secret",
+        r"lsb",
+        r"steghide",
+        r"zsteg",
+        r"outguess",
+        r"invisible",
     ]
 
     # Memory forensics indicators
     MEMORY_INDICATORS = [
-        r'memory', r'dump', r'volatility', r'ram', r'memdump',
-        r'\.raw$', r'\.mem$', r'\.vmem$',
+        r"memory",
+        r"dump",
+        r"volatility",
+        r"ram",
+        r"memdump",
+        r"\.raw$",
+        r"\.mem$",
+        r"\.vmem$",
     ]
 
     @property
@@ -90,11 +101,11 @@ class ForensicsEngine(SolvingEngine):
             analysis["forensics_type"].append("memory")
             analysis["recommendations"].append("Use Volatility for memory analysis")
 
-        if re.search(r'pcap|packet|wireshark|network', content):
+        if re.search(r"pcap|packet|wireshark|network", content):
             analysis["forensics_type"].append("network")
             analysis["recommendations"].append("Analyze with Wireshark/tshark")
 
-        if re.search(r'disk|image|partition|deleted', content):
+        if re.search(r"disk|image|partition|deleted", content):
             analysis["forensics_type"].append("disk")
             analysis["recommendations"].append("Use Autopsy/FTK for disk analysis")
 
@@ -138,7 +149,7 @@ class ForensicsEngine(SolvingEngine):
                 result.add_step(f"Processing file: {file_path}")
 
                 # Try to find flags directly in file
-                text_content = content.decode('utf-8', errors='ignore')
+                text_content = content.decode("utf-8", errors="ignore")
                 flags = self.find_flags(text_content, challenge.flag_format)
                 if flags:
                     result.success = True
@@ -216,9 +227,20 @@ class ForensicsEngine(SolvingEngine):
 
         # Keyword matching
         forensics_keywords = [
-            'forensic', 'stego', 'hidden', 'pcap', 'memory',
-            'dump', 'image', 'carved', 'recover', 'deleted',
-            'exif', 'metadata', 'binwalk', 'volatility',
+            "forensic",
+            "stego",
+            "hidden",
+            "pcap",
+            "memory",
+            "dump",
+            "image",
+            "carved",
+            "recover",
+            "deleted",
+            "exif",
+            "metadata",
+            "binwalk",
+            "volatility",
         ]
 
         for keyword in forensics_keywords:
@@ -227,8 +249,15 @@ class ForensicsEngine(SolvingEngine):
 
         # Check for forensics-related file types (all lowercase for .lower() comparison)
         forensic_extensions = [
-            '.pcap', '.pcapng', '.raw', '.mem', '.vmem',
-            '.e01', '.dd', '.img', '.hive',
+            ".pcap",
+            ".pcapng",
+            ".raw",
+            ".mem",
+            ".vmem",
+            ".e01",
+            ".dd",
+            ".img",
+            ".hive",
         ]
         for file_path in challenge.files:
             if any(file_path.lower().endswith(ext) for ext in forensic_extensions):
@@ -236,7 +265,7 @@ class ForensicsEngine(SolvingEngine):
                 break
 
         # Check for image files (potential steganography)
-        image_extensions = ['.png', '.jpg', '.jpeg', '.gif', '.bmp']
+        image_extensions = [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
         for file_path in challenge.files:
             if any(file_path.lower().endswith(ext) for ext in image_extensions):
                 score += 0.15
@@ -279,10 +308,12 @@ class ForensicsEngine(SolvingEngine):
 
                 # Skip if at the very beginning (the file itself)
                 if pos > 0:
-                    embedded.append({
-                        "type": type_name,
-                        "offset": pos,
-                    })
+                    embedded.append(
+                        {
+                            "type": type_name,
+                            "offset": pos,
+                        }
+                    )
 
                 offset = pos + 1
                 if len(embedded) > 50:  # Limit
@@ -299,7 +330,7 @@ class ForensicsEngine(SolvingEngine):
         metadata = {}
 
         # PNG metadata
-        if content.startswith(b'\x89PNG'):
+        if content.startswith(b"\x89PNG"):
             # Extract tEXt chunks
             pos = 8
             content_len = len(content)
@@ -307,52 +338,52 @@ class ForensicsEngine(SolvingEngine):
                 # Bounds check before unpacking
                 if pos + 4 > content_len:
                     break
-                length = struct.unpack('>I', content[pos:pos+4])[0]
+                length = struct.unpack(">I", content[pos : pos + 4])[0]
 
                 # Sanity check: chunk length shouldn't exceed remaining content
                 if length > content_len - pos - 12 or length > 10_000_000:
                     break
 
-                chunk_type = content[pos+4:pos+8].decode('ascii', errors='ignore')
+                chunk_type = content[pos + 4 : pos + 8].decode("ascii", errors="ignore")
 
-                if chunk_type in ['tEXt', 'iTXt', 'zTXt']:
-                    chunk_data = content[pos+8:pos+8+length]
+                if chunk_type in ["tEXt", "iTXt", "zTXt"]:
+                    chunk_data = content[pos + 8 : pos + 8 + length]
                     try:
-                        text = chunk_data.decode('utf-8', errors='ignore')
-                        metadata[f'png_{chunk_type}'] = text[:200]
+                        text = chunk_data.decode("utf-8", errors="ignore")
+                        metadata[f"png_{chunk_type}"] = text[:200]
                     except Exception:
                         pass
 
                 # Check for IEND chunk (end of PNG)
-                if chunk_type == 'IEND':
+                if chunk_type == "IEND":
                     break
 
                 pos += 12 + length
 
         # JPEG EXIF (simplified)
-        if content.startswith(b'\xff\xd8\xff'):
+        if content.startswith(b"\xff\xd8\xff"):
             # Look for EXIF marker
-            exif_pos = content.find(b'Exif\x00\x00')
+            exif_pos = content.find(b"Exif\x00\x00")
             if exif_pos != -1:
-                metadata['has_exif'] = True
+                metadata["has_exif"] = True
                 # Extract some ASCII strings around EXIF
-                exif_data = content[exif_pos:exif_pos+500]
-                strings = re.findall(rb'[\x20-\x7e]{6,}', exif_data)
-                metadata['exif_strings'] = [s.decode('ascii') for s in strings[:10]]
+                exif_data = content[exif_pos : exif_pos + 500]
+                strings = re.findall(rb"[\x20-\x7e]{6,}", exif_data)
+                metadata["exif_strings"] = [s.decode("ascii") for s in strings[:10]]
 
         # PDF metadata
-        if content.startswith(b'%PDF'):
+        if content.startswith(b"%PDF"):
             # Look for /Author, /Title, etc.
             patterns = [
-                (rb'/Author\s*\(([^)]+)\)', 'author'),
-                (rb'/Title\s*\(([^)]+)\)', 'title'),
-                (rb'/Subject\s*\(([^)]+)\)', 'subject'),
-                (rb'/Creator\s*\(([^)]+)\)', 'creator'),
+                (rb"/Author\s*\(([^)]+)\)", "author"),
+                (rb"/Title\s*\(([^)]+)\)", "title"),
+                (rb"/Subject\s*\(([^)]+)\)", "subject"),
+                (rb"/Creator\s*\(([^)]+)\)", "creator"),
             ]
             for pattern, key in patterns:
                 match = re.search(pattern, content)
                 if match:
-                    metadata[f'pdf_{key}'] = match.group(1).decode('utf-8', errors='ignore')
+                    metadata[f"pdf_{key}"] = match.group(1).decode("utf-8", errors="ignore")
 
         return metadata if metadata else None
 
@@ -366,7 +397,7 @@ class ForensicsEngine(SolvingEngine):
 
         try:
             # Try LSB extraction for PNG/BMP
-            if content.startswith(b'\x89PNG') or content.startswith(b'BM'):
+            if content.startswith(b"\x89PNG") or content.startswith(b"BM"):
                 stego_result = tools.lsb_extract(file_path)
                 result.add_step(f"LSB extraction: {stego_result[:100]}...")
                 return stego_result
@@ -405,11 +436,11 @@ class ForensicsEngine(SolvingEngine):
                     if end != -1:
                         end += len(footer)
                         carved = content[start:end]
-                        carved_files.append(carved.decode('utf-8', errors='ignore'))
+                        carved_files.append(carved.decode("utf-8", errors="ignore"))
                 else:
                     # No footer, take reasonable chunk
-                    carved = content[start:start+10000]
-                    carved_files.append(carved.decode('utf-8', errors='ignore'))
+                    carved = content[start : start + 10000]
+                    carved_files.append(carved.decode("utf-8", errors="ignore"))
 
                 offset = start + 1
                 if len(carved_files) > 20:

@@ -7,12 +7,15 @@ Combines traditional solving engines with ReAct agent for improved success rate.
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
-from ..config import LLMConfig, get_llm_config
-from ..agent.react import ReActAgent, AgentResult
+from ..agent.react import AgentResult, ReActAgent
 from ..agent.tools import create_ctf_agent_tools
+from ..config import LLMConfig, get_llm_config
 from ..rag.retriever import KnowledgeRetriever
+
+if TYPE_CHECKING:
+    from ...core.orchestrator import Challenge, CTFOrchestrator
 
 logger = logging.getLogger("ctf-mcp.llm.integration.orchestrator")
 
@@ -20,6 +23,7 @@ logger = logging.getLogger("ctf-mcp.llm.integration.orchestrator")
 @dataclass
 class EnhancedSolveResult:
     """Result from enhanced orchestrator"""
+
     success: bool
     flag: Optional[str] = None
     method: str = "unknown"  # "traditional", "llm_agent", "hybrid"
@@ -86,6 +90,7 @@ class EnhancedOrchestrator:
         if self._traditional is None:
             try:
                 from ctf_mcp.core.orchestrator import CTFOrchestrator
+
                 self._traditional = CTFOrchestrator()
             except ImportError:
                 logger.warning("Traditional orchestrator not available")
@@ -273,6 +278,7 @@ async def solve_with_llm(
     Returns:
         EnhancedSolveResult
     """
+
     # Create a simple challenge object
     class SimpleChallenge:
         def __init__(self):

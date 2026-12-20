@@ -5,7 +5,6 @@ Connects CTF-MCP tools to the LLM agent.
 """
 
 import inspect
-import json
 import logging
 from typing import Any, Callable, Optional
 
@@ -77,14 +76,16 @@ class ToolRegistry:
         """Get tools in OpenAI function format"""
         tools = []
         for name, tool in self._tools.items():
-            tools.append({
-                "type": "function",
-                "function": {
-                    "name": name,
-                    "description": tool["description"],
-                    "parameters": tool["parameters"],
+            tools.append(
+                {
+                    "type": "function",
+                    "function": {
+                        "name": name,
+                        "description": tool["description"],
+                        "parameters": tool["parameters"],
+                    },
                 }
-            })
+            )
         return tools
 
     def get_tools_dict(self) -> dict[str, Callable]:
@@ -113,15 +114,15 @@ class ToolRegistry:
             param_type = "string"
             if param.annotation != inspect.Parameter.empty:
                 anno = param.annotation
-                if anno == int:
+                if anno is int:
                     param_type = "integer"
-                elif anno == float:
+                elif anno is float:
                     param_type = "number"
-                elif anno == bool:
+                elif anno is bool:
                     param_type = "boolean"
-                elif anno == list:
+                elif anno is list:
                     param_type = "array"
-                elif anno == dict:
+                elif anno is dict:
                     param_type = "object"
 
             properties[param_name] = {"type": param_type}
@@ -165,11 +166,11 @@ class CTFToolBinder:
     def bind_all(self) -> ToolRegistry:
         """Bind all CTF-MCP tools to the registry"""
         from ctf_mcp.tools.crypto import CryptoTools
-        from ctf_mcp.tools.web import WebTools
-        from ctf_mcp.tools.pwn import PwnTools
-        from ctf_mcp.tools.reverse import ReverseTools
         from ctf_mcp.tools.forensics import ForensicsTools
         from ctf_mcp.tools.misc import MiscTools
+        from ctf_mcp.tools.pwn import PwnTools
+        from ctf_mcp.tools.reverse import ReverseTools
+        from ctf_mcp.tools.web import WebTools
 
         modules = [
             ("crypto", CryptoTools()),

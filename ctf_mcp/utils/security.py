@@ -4,18 +4,24 @@ Provides security warnings and decorators for dangerous operations
 """
 
 import functools
+import re
+import shlex
 import warnings
-from typing import Callable, Any
 from enum import Enum
+from pathlib import Path
+from typing import Any, Callable
+from urllib.parse import urlparse
 
 
 class SecurityWarning(UserWarning):
     """Custom security warning for dangerous operations"""
+
     pass
 
 
 class RiskLevel(Enum):
     """Risk levels for security operations"""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -39,6 +45,7 @@ def dangerous_operation(risk_level: RiskLevel, description: str):
             # Implementation
             pass
     """
+
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs) -> Any:
@@ -47,7 +54,7 @@ def dangerous_operation(risk_level: RiskLevel, description: str):
                 RiskLevel.LOW: "🟢",
                 RiskLevel.MEDIUM: "🟡",
                 RiskLevel.HIGH: "🟠",
-                RiskLevel.CRITICAL: "🔴"
+                RiskLevel.CRITICAL: "🔴",
             }
 
             icon = risk_icons.get(risk_level, "⚠️")
@@ -85,6 +92,7 @@ def dangerous_operation(risk_level: RiskLevel, description: str):
         wrapper._risk_description = description
 
         return wrapper
+
     return decorator
 
 
@@ -94,6 +102,7 @@ def require_authorization(func: Callable) -> Callable:
 
     This decorator adds a confirmation prompt before executing dangerous operations.
     """
+
     @functools.wraps(func)
     def wrapper(*args, **kwargs) -> Any:
         # Add authorization check metadata
@@ -124,8 +133,16 @@ def sanitize_command(command: str, placeholder: str = "COMMAND") -> str:
         Sanitized command string
     """
     dangerous_commands = [
-        "id", "whoami", "cat /etc/passwd", "ls", "pwd",
-        "rm", "del", "format", "shutdown", "reboot"
+        "id",
+        "whoami",
+        "cat /etc/passwd",
+        "ls",
+        "pwd",
+        "rm",
+        "del",
+        "format",
+        "shutdown",
+        "reboot",
     ]
 
     sanitized = command
@@ -140,15 +157,10 @@ def sanitize_command(command: str, placeholder: str = "COMMAND") -> str:
 # Input Validation Utilities
 # ==============================================================================
 
-import os
-import re
-import shlex
-from pathlib import Path
-from urllib.parse import urlparse
-
 
 class SecurityError(ValueError):
     """Raised when security validation fails"""
+
     pass
 
 
@@ -163,20 +175,20 @@ class InputValidator:
     """
 
     # Safe characters for various contexts
-    SAFE_FILENAME_CHARS = re.compile(r'^[\w\-. ]+$')
-    SAFE_PATH_CHARS = re.compile(r'^[\w\-./\\ ]+$')
-    SAFE_IDENTIFIER_CHARS = re.compile(r'^[\w\-]+$')
-    SAFE_HOSTNAME_CHARS = re.compile(r'^[a-zA-Z0-9.\-]+$')
+    SAFE_FILENAME_CHARS = re.compile(r"^[\w\-. ]+$")
+    SAFE_PATH_CHARS = re.compile(r"^[\w\-./\\ ]+$")
+    SAFE_IDENTIFIER_CHARS = re.compile(r"^[\w\-]+$")
+    SAFE_HOSTNAME_CHARS = re.compile(r"^[a-zA-Z0-9.\-]+$")
     SAFE_PORT_RANGE = range(1, 65536)
 
     # Dangerous shell metacharacters
-    SHELL_METACHARACTERS = set(';&|`$(){}[]<>!\\"\'\n\r\t')
+    SHELL_METACHARACTERS = set(";&|`$(){}[]<>!\\\"'\n\r\t")
 
     # Path traversal patterns
     PATH_TRAVERSAL_PATTERNS = [
-        r'\.\.[\\/]',      # ../
-        r'[\\/]\.\.[\\/]', # /../
-        r'\.\.[\\/]?$',    # ends with ../ or ..
+        r"\.\.[\\/]",  # ../
+        r"[\\/]\.\.[\\/]",  # /../
+        r"\.\.[\\/]?$",  # ends with ../ or ..
     ]
 
     @classmethod
@@ -256,14 +268,14 @@ class InputValidator:
         port_spec = port_spec.strip()
 
         # Only allow digits, commas, and hyphens
-        if not re.match(r'^[\d,\-]+$', port_spec):
+        if not re.match(r"^[\d,\-]+$", port_spec):
             raise SecurityError(f"Invalid port specification: {port_spec}")
 
         # Validate each port or range
-        for part in port_spec.split(','):
+        for part in port_spec.split(","):
             part = part.strip()
-            if '-' in part:
-                parts = part.split('-')
+            if "-" in part:
+                parts = part.split("-")
                 if len(parts) != 2:
                     raise SecurityError(f"Invalid port range: {part}")
                 cls.validate_port(parts[0])
@@ -294,7 +306,7 @@ class InputValidator:
         url = url.strip()
 
         if allowed_schemes is None:
-            allowed_schemes = ['http', 'https']
+            allowed_schemes = ["http", "https"]
 
         try:
             parsed = urlparse(url)
@@ -343,7 +355,7 @@ class InputValidator:
         path = path.strip()
 
         # Check for null bytes
-        if '\x00' in path:
+        if "\x00" in path:
             raise SecurityError("Null bytes not allowed in path")
 
         # Check for path traversal patterns
@@ -441,12 +453,12 @@ class InputValidator:
         hash_value = hash_value.strip()
 
         # Check for shell metacharacters
-        dangerous = [';', '|', '&', '`', '$', '(', ')', '{', '}', '<', '>']
+        dangerous = [";", "|", "&", "`", "$", "(", ")", "{", "}", "<", ">"]
         if any(c in hash_value for c in dangerous):
             raise SecurityError(f"Invalid characters in hash: {hash_value}")
 
         # Allow hex strings and hash formats like $6$salt$hash
-        if not re.match(r'^[\$\w/.+=]+$', hash_value):
+        if not re.match(r"^[\$\w/.+=]+$", hash_value):
             raise SecurityError(f"Invalid hash format: {hash_value}")
 
         return hash_value
@@ -471,7 +483,7 @@ class InputValidator:
         script = script.strip()
 
         # Only allow safe characters
-        if not re.match(r'^[\w,\-*]+$', script):
+        if not re.match(r"^[\w,\-*]+$", script):
             raise SecurityError(f"Invalid script name: {script}")
 
         return script
@@ -490,6 +502,7 @@ def safe_xml_parse(source):
     try:
         # Try to use defusedxml if available (preferred)
         import defusedxml.ElementTree as DefusedET
+
         return DefusedET.parse(source)
     except ImportError:
         # Fallback: use stdlib with limited features
