@@ -95,7 +95,8 @@ class ReverseTools:
             result.append(f"Instructions: {instructions}")
             result.append(f"Count: {count}")
             result.append(f"Bytes: {bytes(encoding).hex()}")
-            result.append(f"C string: {''.join(f'\\\\x{b:02x}' for b in encoding)}")
+            c_string = "".join(f"\\\\x{b:02x}" for b in encoding)
+            result.append(f"C string: {c_string}")
 
             return '\n'.join(result)
 
@@ -142,7 +143,11 @@ class ReverseTools:
                     if instructions.lower().strip() == insn:
                         result.append("")
                         result.append(f"Your instruction: {encoding}")
-                        result.append(f"C string: {''.join(f'\\\\x{encoding[i:i+2]}' for i in range(0, len(encoding), 2))}")
+                        c_string = "".join(
+                            f"\\\\x{encoding[i:i+2]}"
+                            for i in range(0, len(encoding), 2)
+                        )
+                        result.append(f"C string: {c_string}")
 
             return '\n'.join(result)
 
